@@ -19,7 +19,7 @@ A generic segment C passenger car (Golf/Focus class, front-wheel drive).
 | Front weight distribution | 0.60 | Typical front-wheel-drive layout |
 | Front track | 1.53 m | Typical segment C value |
 | Rear track | 1.51 m | Typical segment C value |
-| CG height | 0.56 m | Typical for a passenger car; Previati et al. 2024 (World Electric Vehicle Journal 15, 266) provide empirical estimates for electric vehicles |
+| CG height | 0.56 m | Typical for a passenger car; within the 0.29–0.69 m range measured on combustion vehicles by Previati et al. 2024 |
 | Reference mass | 1385 kg | Kerb mass (European definition, with 75 kg driver and 90% fuel) ~1375 kg, plus a small fuel top-up to 1385 kg |
 | Inertia Ixx | 470 kg·m² | Estimated from typical roll inertia of a 1.4-tonne passenger car |
 | Inertia Iyy | 1900 kg·m² | Estimated from typical pitch inertia |
@@ -36,7 +36,7 @@ A Formula SAE-style single-seater (rear-wheel drive, 10-inch wheels).
 | Parameter | Value | Origin |
 |---|---|---|
 | Wheelbase | 1.55 m | Typical FSAE wheelbase (1.5-1.6 m range in published designs) |
-| Front weight distribution | 0.45 | Typical rear-wheel-drive FSAE layout |
+| Front weight distribution | ≈0.45 (0.452 from the axle positions in the file) | Typical rear-wheel-drive FSAE layout |
 | Front track | 1.20 m | Typical FSAE front track |
 | Rear track | 1.18 m | Typical FSAE rear track |
 | CG height | 0.32 m | Typical FSAE CG height (0.28-0.35 m range in published designs) |
@@ -76,7 +76,6 @@ components are not specified. Values are estimated, not measured.
   15(6), 266. DOI: 10.3390/wevj15060266. CC BY.
   Provides reference ranges for CG height and inertia, covering both
   combustion and electric vehicles.
-- General FSAE design literature (publicly available team reports and
-  SAE papers) used as a sanity check for FSAE dimensions.
+- FSAE values are plausible choices, not taken from a specific team or publication.
 
 No data from proprietary sources is used.

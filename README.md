@@ -103,6 +103,7 @@ the v0.1.0 release:
 - JSON serialization uses MATLAB's default precision (approximately 15
   significant digits). Round-trip comparisons in the test suite account
   for this with the tolerances defined in `docs/DESIGN.md` §1.7.
+- The aerodynamics block is accepted without checks; non-finite values in it would be written as null.
 
 Road surface is assumed to be flat and horizontal. Loaded radii are the
 values specified in the reference configuration; variations due to static

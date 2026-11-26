@@ -123,6 +123,8 @@ The first significant character, ignoring JSON whitespace and a UTF-8 BOM if pre
 
 If this condition is not met, loading stops immediately with `vehkit:invalidJSONStructure`.
 
+> Status: the scanner is planned for v0.1.0 and not yet implemented.
+
 #### String handling
 
 The scanner distinguishes strings from the structural JSON syntax.
@@ -872,6 +874,8 @@ The `aerodynamics` object is optional and represents constant-coefficient aerody
 | `aerodynamics.cl` | scalar numeric | No | Yes | — | Finite if known |
 | `aerodynamics.reference_area` | scalar numeric | No | Yes | m² | Positive if known |
 
+> Status: the block is accepted but not yet validated (planned for v0.1.0).
+
 #### 8.8.1. Interpretation of the Fields
 
 `aerodynamics.cd` is the dimensionless drag coefficient.
@@ -985,19 +989,3 @@ Numerical round-trip comparisons use the following tolerances:
 The absolute tolerance is defined in `DESIGN.md`.
 
 ---
-
-## 10. JSON Examples
-
-Valid and invalid JSON examples will be added after completion of the field reference.
-
-Examples must illustrate:
-- a minimal valid vehicle;
-- a vehicle using `direct` geometry;
-- a vehicle using `static_load_based` geometry;
-- nullable numerical values;
-- multiple axles and wheels;
-- the reserved tyre parameter block;
-- invalid structures and values;
-- serialization of single-element collections;
-- non-finite tyre parameter rejection;
-- the distinction between missing and unknown values.

@@ -98,6 +98,8 @@ The following features are included:
   explicitly unknown. The error message distinguishes absent data from
   explicitly unknown data.
 
+- A validated vehicle carries the in-memory flag `geometry.x_is_derived`, so that it can be validated again. The flag and the derived `axles[].x` are never serialized.
+
 **Static axle loads**
 
 - Static equilibrium calculations are supported only for vehicles with exactly two axles. Any static equilibrium calculation requested for a vehicle with a different number of axles must produce the identifiable error `vehkit:unsupportedAxleCount`.
@@ -181,7 +183,7 @@ The following features are included:
 - Identifiable error identifiers for invalid or unsupported configurations.
 - Automated tests for implemented functionality.
 
-#### 1.1.2. Delivered before the v0.1 release
+#### 1.1.2. Planned for the v0.1 release (not yet delivered)
 
 **Optional subsystems**
 
@@ -277,8 +279,9 @@ The following identifiable error identifiers are defined for v0.1:
 | `vehkit:unsupportedAxleCount` | A `static_load_based` geometry definition or static equilibrium calculation is requested for a vehicle with a number of axles different from two. |
 | `vehkit:wheelOrderMismatch` | Wheels within an axle are not ordered according to non-increasing global lateral coordinate, including the required secondary ordering criterion for identical coordinates. |
 | `vehkit:invalidInertia` | The specified inertia tensor violates the applicable mathematical or physical validity conditions. |
-| `vehkit:invalidParameter` | A parameter contains an invalid value, including non-finite values, values outside its permitted range, unknown values not permitted by the schema, invalid or duplicate identifiers, empty strings where prohibited, invalid enumeration values, or null values not permitted by the corresponding field definition. |
+| `vehkit:invalidParameter` | A parameter contains an invalid value, including non-finite values, values outside its permitted range, unknown values not permitted by the schema, invalid or duplicate identifiers, empty strings where prohibited, invalid enumeration values, or null values not permitted by the corresponding field definition, or a CG outside the wheelbase in static load calculations. |
 | `vehkit:axleOrderMismatch` | Axles are not ordered from front to rear according to their assigned longitudinal positions. |
+| `vehkit:save:writeFailed` | The output file cannot be opened for writing. |
 
 Additional identifiers may be introduced when required by specific validation functions.
 
