@@ -8,12 +8,11 @@ function save(vehicle, filename)
 %   See also vehkit.load, vehkit.validate.
 
 arguments
-    vehicle struct
+    vehicle (1,1) struct
     filename {mustBeTextScalar}
 end
 
 filename = string(filename);
-vehicle = stripDerivedAxlePositions(vehicle);
 vehicle = vehkit.validate(vehicle);
 vehicle = stripDerivedAxlePositions(vehicle);
 text = jsonencode(vehicle, 'PrettyPrint', true);
@@ -30,28 +29,12 @@ fwrite(fid, text, 'char');
 end
 
 function vehicle = stripDerivedAxlePositions(vehicle)
-%stripDerivedAxlePositions Remove axles[].x for static_load_based geometry.
-%   Called before validation (to accept an already-validated struct whose
-%   x has been reconstructed in memory) and after validation (to avoid
-%   writing derived positions into the JSON).
-if ~isstruct(vehicle) || ~isfield(vehicle, 'geometry') || ...
-        ~isstruct(vehicle.geometry) || ~isfield(vehicle.geometry, 'method')
+%stripDerivedAxlePositions Remove in-memory derived data before writing.
+if ~isfield(vehicle.geometry, 'x_is_derived')
     return;
 end
-if string(vehicle.geometry.method) ~= "static_load_based"
-    return;
-end
-if ~isfield(vehicle, 'axles')
-    return;
-end
-if ~iscell(vehicle.axles)
-    % Raw vehicle, straight from jsondecode: axles is a struct array
-    % or a scalar struct. Leave it to validate, which normalizes.
-    return;
-end
+vehicle.geometry = rmfield(vehicle.geometry, 'x_is_derived');
 for k = 1:numel(vehicle.axles)
-    if isstruct(vehicle.axles{k}) && isfield(vehicle.axles{k}, 'x')
-        vehicle.axles{k} = rmfield(vehicle.axles{k}, 'x');
-    end
+    vehicle.axles{k} = rmfield(vehicle.axles{k}, 'x');
 end
 end

@@ -27,6 +27,10 @@ g = 9.80665;
 mass = vehicle.load_configurations.reference.mass;
 xFront = vehicle.axles{1}.x;
 xRear = vehicle.axles{2}.x;
+if xFront < 0 || xRear > 0
+    throw(MException('vehkit:invalidParameter', ...
+        'CG outside the wheelbase: axle x = [%g, %g] m', xFront, xRear));
+end
 L = xFront - xRear;
 
 W = mass * g;

@@ -11,7 +11,7 @@ function vehicle = validate(vehicle)
 %   See also vehkit.load, vehkit.save.
 
 arguments
-    vehicle struct
+    vehicle (1,1) struct
 end
 
 validateSchemaVersion(vehicle);
@@ -26,7 +26,7 @@ validatePositiveScalars(vehicle);
 validateIdentifiers(vehicle);
 validateOrdering(vehicle);
 validateInertia(vehicle);
-validateAlternative(vehicle);
+vehicle = validateAlternative(vehicle);
 validateTyre(vehicle);
 end
 
@@ -57,8 +57,8 @@ function validateRootFields(vehicle)
 if ~isfield(vehicle, 'geometry')
     throwInvalidJSON('Missing required field: geometry');
 end
-if ~isstruct(vehicle.geometry)
-    throwInvalidJSON('geometry must be a struct');
+if ~isstruct(vehicle.geometry) || ~isscalar(vehicle.geometry)
+    throwInvalidJSON('geometry must be a scalar struct');
 end
 if ~isfield(vehicle, 'axles')
     throwInvalidJSON('Missing required field: axles');
@@ -66,8 +66,8 @@ end
 if ~isfield(vehicle, 'load_configurations')
     throwInvalidJSON('Missing required field: load_configurations');
 end
-if ~isstruct(vehicle.load_configurations)
-    throwInvalidJSON('load_configurations must be a struct');
+if ~isstruct(vehicle.load_configurations) || ~isscalar(vehicle.load_configurations)
+    throwInvalidJSON('load_configurations must be a scalar struct');
 end
 end
 
@@ -122,13 +122,6 @@ function validateNullability(vehicle)
 if isnan(vehicle.load_configurations.reference.mass)
     throwInvalidParameter('mass must not be NaN');
 end
-if isfield(vehicle.geometry, 'wheelbase') && isnan(vehicle.geometry.wheelbase)
-    throwInvalidParameter('geometry.wheelbase must not be NaN');
-end
-if isfield(vehicle.geometry, 'front_weight_distribution') && ...
-        isnan(vehicle.geometry.front_weight_distribution)
-    throwInvalidParameter('geometry.front_weight_distribution must not be NaN');
-end
 for k = 1:numel(vehicle.axles)
     axle = vehicle.axles{k};
     if isnan(axle.x)
@@ -180,6 +173,9 @@ end
 method = string(vehicle.geometry.method);
 switch method
     case "direct"
+        if isfield(vehicle.geometry, 'x_is_derived')
+            vehicle.geometry = rmfield(vehicle.geometry, 'x_is_derived');
+        end
         if isfield(vehicle.geometry, 'wheelbase')
             throwConflictingGeometry( ...
                 'geometry.wheelbase is not allowed with method "direct"');
@@ -201,10 +197,14 @@ switch method
         if ~isfield(vehicle.geometry, 'front_weight_distribution')
             throwInvalidJSON('Missing required field: geometry.front_weight_distribution');
         end
-        for k = 1:numel(vehicle.axles)
-            if isfield(vehicle.axles{k}, 'x')
-                throwConflictingGeometry( ...
-                    'axles[].x is not allowed with method "static_load_based"');
+        isDerived = isfield(vehicle.geometry, 'x_is_derived') && ...
+            isequal(vehicle.geometry.x_is_derived, true);
+        if ~isDerived
+            for k = 1:numel(vehicle.axles)
+                if isfield(vehicle.axles{k}, 'x')
+                    throwConflictingGeometry( ...
+                        'axles[].x is not allowed with method "static_load_based"');
+                end
             end
         end
         if numel(vehicle.axles) ~= 2
@@ -229,6 +229,7 @@ switch method
         end
         vehicle.axles{1}.x = (1 - lambda) * L;
         vehicle.axles{2}.x = -lambda * L;
+        vehicle.geometry.x_is_derived = true;
     otherwise
         throwInvalidParameter(sprintf( ...
             'geometry.method "%s" is not supported', method));
@@ -473,7 +474,7 @@ if isinf(val)
 end
 end
 
-function validateAlternative(vehicle)
+function vehicle = validateAlternative(vehicle)
 %validateAlternative Validate the alternative load configuration.
 
 if ~isfield(vehicle.load_configurations, 'alternative')
@@ -526,6 +527,7 @@ if ~isstruct(alt.inertia) || ~isscalar(alt.inertia)
     throwInvalidJSON('load_configurations.alternative.inertia must be a struct');
 end
 validateInertiaStruct(alt.inertia);
+vehicle.load_configurations.alternative.cg_offset = double(cg(:));
 end
 
 function validateTyre(vehicle)
@@ -600,7 +602,7 @@ checkFields(vehicle, ...
     'vehicle');
 
 checkFields(vehicle.geometry, ...
-    {'method', 'cg_height', 'wheelbase', 'front_weight_distribution'}, ...
+    {'method', 'cg_height', 'wheelbase', 'front_weight_distribution', 'x_is_derived'}, ...
     'geometry');
 for k = 1:numel(vehicle.axles)
     checkFields(vehicle.axles{k}, {'id', 'x', 'wheels'}, ...
@@ -660,6 +662,10 @@ end
 
 if ~isfield(vehicle.load_configurations, 'reference')
     throwInvalidJSON('Missing required field: load_configurations.reference');
+end
+ref = vehicle.load_configurations.reference;
+if ~isstruct(ref) || ~isscalar(ref)
+    throwInvalidJSON('load_configurations.reference must be a scalar struct');
 end
 if ~isfield(vehicle.load_configurations.reference, 'mass')
     throwInvalidJSON('Missing required field: load_configurations.reference.mass');

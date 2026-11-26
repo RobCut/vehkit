@@ -131,5 +131,14 @@ classdef TestStaticLoads < matlab.unittest.TestCase
             W = testCase.RaceCar.load_configurations.reference.mass * 9.80665;
             testCase.verifyEqual(sum(F), W, 'RelTol', 1e-10);
         end
+
+        function test_static_loads_cg_outside_wheelbase(testCase)
+            %test_static_loads_cg_outside_wheelbase Verify negative loads are refused.
+            v = testCase.RoadCar;
+            v.axles{1}.x = 2.0;
+            v.axles{2}.x = 0.5;
+            testCase.verifyError(@() vehkit.staticLoads.axles(v), ...
+                'vehkit:invalidParameter');
+        end
     end
 end

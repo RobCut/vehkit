@@ -987,5 +987,39 @@ classdef TestValidate < matlab.unittest.TestCase
             v.tyre = struct('model', 'MF61', 'parameters', struct('array', p));
             testCase.verifyWarningFree(@() vehkit.validate(v));
         end
+
+        function test_validate_is_idempotent(testCase)
+            %test_validate_is_idempotent Verify validate(validate(v)) == validate(v).
+            v1 = vehkit.validate(testCase.StaticLoadVehicle);
+            testCase.verifyEqual(vehkit.validate(v1), v1);
+            testCase.verifyEqual(vehkit.validate(testCase.ValidVehicle), ...
+                testCase.ValidVehicle);
+        end
+
+        function test_validate_recomputes_derived_x(testCase)
+            %test_validate_recomputes_derived_x Verify derived x follows wheelbase.
+            v = vehkit.validate(testCase.StaticLoadVehicle);
+            v.geometry.wheelbase = 3.0;
+            v = vehkit.validate(v);
+            testCase.verifyEqual([v.axles{1}.x; v.axles{2}.x], [1.5; -1.5], ...
+                'AbsTol', 1e-12);
+        end
+
+        function test_validate_cg_offset_row_normalized(testCase)
+            %test_validate_cg_offset_row_normalized Verify cg_offset becomes 3x1.
+            v = testCase.ValidVehicle;
+            v.load_configurations.alternative = struct('mass', 1300, ...
+                'cg_offset', [0.05 0 -0.02], ...
+                'inertia', struct('ixx', 480, 'iyy', 1450, 'izz', 1750));
+            v = vehkit.validate(v);
+            testCase.verifySize(v.load_configurations.alternative.cg_offset, [3 1]);
+        end
+
+        function test_validate_geometry_struct_array(testCase)
+            %test_validate_geometry_struct_array Verify non-scalar geometry is rejected.
+            v = testCase.ValidVehicle;
+            v.geometry = [v.geometry v.geometry];
+            testCase.verifyError(@() vehkit.validate(v), 'vehkit:invalidJSONStructure');
+        end
     end
 end

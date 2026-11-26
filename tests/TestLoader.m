@@ -43,5 +43,19 @@ classdef TestLoader < matlab.unittest.TestCase
             fixture = fullfile(here, 'fixtures', 'invalid_root_array.json');
             testCase.verifyError(@() vehkit.load(fixture), 'vehkit:invalidJSONStructure');
         end
+
+        function test_load_root_array_of_object(testCase)
+            %test_load_root_array_of_object Verify [{...}] is rejected.
+            file = fullfile(testCase.createTemporaryFolder(), 'a.json');
+            writelines('[{"schema_version":"0.1"}]', file);
+            testCase.verifyError(@() vehkit.load(file), 'vehkit:invalidJSONStructure');
+        end
+
+        function test_load_derived_marker_rejected(testCase)
+            %test_load_derived_marker_rejected Verify the internal marker is not JSON data.
+            file = fullfile(testCase.createTemporaryFolder(), 'm.json');
+            writelines('{"geometry":{"x_is_derived":true}}', file);
+            testCase.verifyError(@() vehkit.load(file), 'vehkit:invalidJSONStructure');
+        end
     end
 end

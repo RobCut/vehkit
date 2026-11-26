@@ -23,9 +23,14 @@ catch cause
     baseException = addCause(baseException, cause);
     throw(baseException);
 end
-if ~isstruct(vehicle)
+firstText = strip(erase(string(text), char(65279)));
+if ~startsWith(firstText, "{")
     throw(MException('vehkit:invalidJSONStructure', ...
         'JSON root must be an object'));
+end
+if isfield(vehicle, 'geometry') && isfield(vehicle.geometry, 'x_is_derived')
+    throw(MException('vehkit:invalidJSONStructure', ...
+        'Unrecognized field: geometry.x_is_derived'));
 end
 
 if isfield(vehicle, 'tyre')
