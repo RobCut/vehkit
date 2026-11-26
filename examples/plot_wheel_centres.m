@@ -5,7 +5,8 @@
 %   schema) and a rotated view with the nose pointing up and positive y
 %   towards the left of the vehicle.
 
-clear; clc; close all;
+%clear; 
+clc; close all;
 
 here = fileparts(mfilename('fullpath'));
 repoRoot = fileparts(here);
@@ -43,13 +44,17 @@ plot([bodyY_min bodyY_max], [vehicle.axles{end}.x vehicle.axles{end}.x], ...
 plot(0, 0, 'x', 'MarkerSize', 14, 'LineWidth', 2, 'Color', 'r');
 
 % Labels: offset towards the vehicle center (y -> 0)
+ids = strings(0, 1);
+for k = 1:numel(vehicle.axles)
+    for j = 1:numel(vehicle.axles{k}.wheels)
+        ids(end+1) = vehicle.axles{k}.wheels{j}.id; %#ok<SAGROW>
+    end
+end
 for i = 1:size(wc, 1)
     dxLabel = -sign(wc(i,2)) * 0.22;
-    text(wc(i,2)+dxLabel, wc(i,1)+0.12, ...
-        vehicle.axles{ceil(i/2)}.wheels{mod(i-1,2)+1}.id, 'FontSize', 9, ...
-        'HorizontalAlignment', 'center');
+    text(wc(i,2)+dxLabel, wc(i,1)+0.12, ids(i), 'FontSize', 9, ...
+        'HorizontalAlignment', 'center', 'Interpreter', 'none');
 end
-text(0.05, 0.15, 'CG', 'Color', 'r', 'FontSize', 10, 'FontWeight', 'bold');
 
 axis equal;
 set(gca, 'XDir', 'reverse');  % +y (left of vehicle) appears on the left of the screen
