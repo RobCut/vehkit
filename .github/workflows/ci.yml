@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main, python-v0.1.0]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          environment-file: environment.yml
+          activate-environment: vehkit
+          auto-activate-base: false
+      - name: Run tests
+        shell: bash -el {0}
+        run: pytest -v
