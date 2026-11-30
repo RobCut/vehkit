@@ -79,3 +79,4 @@ components are not specified. Values are estimated, not measured.
 - FSAE values are plausible choices, not taken from a specific team or publication.
 
 No data from proprietary sources is used.
+tests/reference/: dati sintetici generati da vehkit MATLAB v0.1.4-alpha (R2026b) con tools/export_reference.m, usati come riferimento per il porting.
