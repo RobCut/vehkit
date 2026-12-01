@@ -7,10 +7,6 @@ class VehkitError(Exception):
     # Default code, overridden by subclasses
     code: str = "vehkit:unknown"
 
-    def __init__(self, message: str) -> None:
-        """Initialize the error with a message."""
-        super().__init__(message)
-
 
 class AxleOrderMismatchError(VehkitError):
     """Raised when axles are not ordered front to rear."""

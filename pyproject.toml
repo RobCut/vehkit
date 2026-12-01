@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "vehkit"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Vehicle parameters toolkit: load, validate, save JSON vehicle models"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
     "numpy",
@@ -20,6 +20,9 @@ dev = ["pytest"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "vehkit.__version__"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

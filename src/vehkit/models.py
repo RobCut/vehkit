@@ -5,7 +5,12 @@ used to represent a vehicle, its geometry, mass properties, and subsystems.
 """
 
 from dataclasses import dataclass
-from typing import Optional, List, Tuple, Dict, Any
+from typing import Dict, Any
+from enum import Enum
+
+class Absent(Enum):
+    """Sentinel value to distinguish an absent field from a JSON null (None)."""
+    ABSENT = 'absent'
 
 
 @dataclass(frozen=True)
@@ -20,7 +25,7 @@ class Wheel:
     """
     id: str
     y: float
-    loaded_radius: Optional[float]
+    loaded_radius: float | None
 
 
 @dataclass(frozen=True)
@@ -34,8 +39,8 @@ class Axle:
             Required for 'direct' geometry, absent (None) for 'static_load_based'.
     """
     id: str
-    wheels: List[Wheel]
-    x: Optional[float] = None
+    wheels: tuple[Wheel, ...]
+    x: float | None = None
 
 
 @dataclass(frozen=True)
@@ -50,12 +55,12 @@ class Inertia:
         ixz: Off-diagonal component.
         iyz: Off-diagonal component.
     """
-    ixx: Optional[float] = None
-    iyy: Optional[float] = None
-    izz: Optional[float] = None
-    ixy: Optional[float] = None
-    ixz: Optional[float] = None
-    iyz: Optional[float] = None
+    ixx: float | None | Absent  = Absent.ABSENT
+    iyy: float | None | Absent  = Absent.ABSENT
+    izz: float | None | Absent  = Absent.ABSENT
+    ixy: float | None | Absent  = Absent.ABSENT
+    ixz: float | None | Absent  = Absent.ABSENT
+    iyz: float | None | Absent  = Absent.ABSENT
 
 
 @dataclass(frozen=True)
@@ -70,7 +75,7 @@ class LoadConfiguration:
     """
     mass: float
     inertia: Inertia
-    cg_offset: Optional[Tuple[float, float, float]] = None
+    cg_offset: tuple[float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -86,9 +91,9 @@ class Geometry:
             Required for 'static_load_based'.
     """
     method: str
-    cg_height: Optional[float] = None
-    wheelbase: Optional[float] = None
-    front_weight_distribution: Optional[float] = None
+    cg_height: float | None = None
+    wheelbase: float | None = None
+    front_weight_distribution: float | None = None
 
 
 @dataclass(frozen=True)
@@ -100,9 +105,9 @@ class Aerodynamics:
         cl: Lift coefficient (negative for downforce).
         reference_area: Reference area in m².
     """
-    cd: Optional[float] = None
-    cl: Optional[float] = None
-    reference_area: Optional[float] = None
+    cd: float | None | Absent  = Absent.ABSENT
+    cl: float | None | Absent  = Absent.ABSENT
+    reference_area: float | None | Absent  = Absent.ABSENT
 
 
 @dataclass(frozen=True)
@@ -126,7 +131,7 @@ class LoadConfigurations:
         alternative: Optional alternative load configuration.
     """
     reference: LoadConfiguration
-    alternative: Optional[LoadConfiguration] = None
+    alternative: LoadConfiguration | None = None
 
 
 @dataclass(frozen=True)
@@ -143,7 +148,7 @@ class Vehicle:
     """
     schema_version: str
     geometry: Geometry
-    axles: List[Axle]
+    axles: tuple[Axle, ...]
     load_configurations: LoadConfigurations
-    tyre: Optional[Tyre] = None
-    aerodynamics: Optional[Aerodynamics] = None
+    tyre: Tyre | None = None
+    aerodynamics: Aerodynamics | None = None
