@@ -212,8 +212,14 @@ def load(filepath: Union[str, Path]) -> Vehicle:
             f"Schema version '{version}' is not supported. Expected '{SUPPORTED_SCHEMA_VERSION}'."
         )
 
-    # 5. Build dataclasses (will raise KeyError if mandatory fields are missing, which we catch)
+        # 5. Build dataclasses
     try:
-        return _build_vehicle(data)
+        vehicle = _build_vehicle(data)
     except KeyError as e:
         raise InvalidJSONStructureError(f"Missing mandatory field: {e}") from e
+
+    # 6. Semantic validation
+    from vehkit.validator import validate_vehicle
+    validate_vehicle(vehicle)
+
+    return vehicle
