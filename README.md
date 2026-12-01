@@ -1,5 +1,7 @@
 ﻿# vehkit
 
+> Status: Python porting in progress (from MATLAB v0.1.4-alpha).
+
 [![CI](https://github.com/RobCut/vehkit/actions/workflows/ci.yml/badge.svg)](https://github.com/RobCut/vehkit/actions/workflows/ci.yml)
 
 A Python toolbox for vehicle data management: a JSON schema for vehicle
@@ -97,13 +99,7 @@ the v0.1.0 release:
 - Individual wheel load distribution within an axle.
 - Semantic validation of tyre parameters (model-specific interpretation
   of PCX1, PDY1, etc.; structural and finiteness validation is done).
-- JSON scanner for duplicate keys, invalid key names, and forbidden
-  bare tokens (Python's `json` module is permissive by default, and the current
-  loader relies on it).
-- JSON serialization uses Python's default precision (approximately 15
-  significant digits). Round-trip comparisons in the test suite account
-  for this with the tolerances defined in `docs/DESIGN.md` §1.7.
-- The aerodynamics block is accepted without checks; non-finite values in it would be written as null.
+- The aerodynamics block is accepted without checks; non-finite values (e.g., `NaN`, `Inf`) are rejected before serialization.
 
 Road surface is assumed to be flat and horizontal. Loaded radii are the
 values specified in the reference configuration; variations due to static

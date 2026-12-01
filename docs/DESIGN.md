@@ -159,7 +159,7 @@ The following features are included:
 - In v0.1, the vehicle supports a single tyre model identifier and one uninterpreted parameter block shared by all wheels.
 - When the `tyre` block is present, `tyre.model` must be a non-empty string and `tyre.parameters` must be a dict.
 - All numerical values inside `tyre.parameters`, including values nested within objects or arrays, must be finite. `None`, `Inf` and `-Inf` are invalid and produce `vehkit:invalidParameter`.
-- A `null` value supplied anywhere inside `tyre.parameters` produces `vehkit:invalidParameter` (resolved by the JSON scanner planned for the v0.1.0 release).
+- A `null` value supplied anywhere inside `tyre.parameters` produces `vehkit:invalidJSONStructure`.
 - Model-specific parameter validation (interpretation of `PCX1`, `PDY1`, etc.) is outside the scope of v0.1 and belongs to the corresponding tyre-model project.
 
 **Data management**
@@ -330,7 +330,6 @@ The initial release is considered complete when both sets of criteria below are 
 3. Aerodynamic calculations are independently tested for drag and downforce, including cases with insufficient data for one calculation but sufficient data for another.
 4. The minimal constant-coefficient aerodynamic implementation passes its tests.
 5. Aerodynamic force direction is verified for both positive and negative lift coefficients.
-6. A JSON scanner rejects duplicate keys, invalid key names, and forbidden bare tokens with `vehkit:invalidJSONStructure`, covering the cases listed in SCHEMA §3.1.
 
 ### 1.7. Numerical Tolerances
 

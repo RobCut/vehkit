@@ -102,153 +102,27 @@ The schema version is checked before complete field validation.
 
 ## 3. Loading and Validation Order
 
-### 3.1. JSON Scanner
+### 3.1. JSON Validation and Loading
 
-Before calling `json.loads`, the input text must be processed by an internal scanner.
+The JSON text is processed using Python's built-in `json` module, configured with strict validation rules.
 
-The scanner performs a single pass over the original JSON text.
+The loader must enforce the following constraints before and during parsing:
+- checking the first significant character is `{`;
+- validating that the root is a JSON object;
+- rejecting duplicate keys;
+- rejecting non-finite numerical tokens (`NaN`, `Infinity`, `-Infinity`);
+- validating key names according to the schema rules.
 
-It is responsible for:
-- checking the first significant character;
-- checking JSON string termination and escape sequences;
-- checking bare literals;
-- rejecting forbidden numerical tokens;
-- identifying object keys;
-- validating key names;
-- detecting duplicate keys recursively;
-- tracking the complete JSON property path;
-- applying the specific key and value restrictions of the reserved tyre parameter block.
+#### Implementation Rules
 
-The first significant character, ignoring JSON whitespace and a UTF-8 BOM if present, must be `{`.
+1. **Root Check**: The first significant character, ignoring whitespace, must be `{`.
+2. **Duplicate Keys**: Use `object_pairs_hook` to intercept key-value pairs during parsing. A custom function will raise `vehkit:invalidJSONStructure` if a duplicate key is found.
+3. **Non-finite Numbers**: Use `parse_constant` to intercept `NaN`, `Infinity`, and `-Infinity` and raise `vehkit:invalidJSONStructure`.
+4. **Key Validation**: After parsing, traverse the resulting dictionary. Every key outside the `tyre.parameters` block must satisfy `^[a-z][a-z0-9_]*$`.
+5. **Escaped Keys**: Python's `json` module automatically decodes escape sequences (e.g., `\u0061` becomes `a`). Therefore, the key validation rules are applied to the decoded strings, and no special rules for escaped characters are needed.
+6. **Tyre Parameters**: The `tyre.parameters` block must be identified by its exact path (`tyre.parameters`). Its keys must satisfy `^[A-Za-z][A-Za-z0-9_]*$`. Duplicate keys and `null` values anywhere inside this block must be rejected.
 
-If this condition is not met, loading stops immediately with `vehkit:invalidJSONStructure`.
-
-> Status: the scanner is planned for v0.1.0 and not yet implemented.
-
-#### String handling
-
-The scanner distinguishes strings from the structural JSON syntax.
-
-A quotation mark opens or closes a string. A backslash activates an escape flag, causing the next character to be skipped for structural interpretation.
-
-An unterminated string produces `vehkit:invalidJSONStructure`.
-
-A string followed, after optional whitespace, by `:` is identified as an object key.
-
-Strings used as values are not subject to key-name validation.
-
-#### Bare literals
-
-Outside strings, the only permitted bare literals are:
-- `true`;
-- `false`;
-- `null`.
-
-Other bare words and non-standard numerical tokens are rejected.
-
-Examples of forbidden tokens include:
-- `NaN`;
-- `nan`;
-- `Infinity`;
-- `-Infinity`;
-- `inf`;
-- `+Infinity`.
-
-Numerical syntax is validated by `json.loads`.
-
-The scanner must recognize exponent notation: an `e` or `E` immediately following a digit or decimal point belongs to the numerical token.
-
-#### Object keys and duplicate detection
-
-The scanner maintains:
-- a stack of open containers;
-- a separate set of previously encountered keys for each object;
-- the complete property path associated with each open container.
-
-This allows duplicate keys to be detected independently within each object, including nested objects.
-
-The same key may occur in different objects.
-
-Outside the reserved tyre parameter block, every original key must satisfy:
-
-`^[a-z][a-z0-9_]*$`
-
-Validation is performed on the raw JSON key, before any transformation by Python.
-
-Consequently:
-- empty keys are rejected;
-- uppercase characters are rejected;
-- spaces and hyphens are rejected;
-- escape sequences are not permitted in keys;
-- duplicate keys are rejected.
-
-The scanner must detect duplicate keys using their original textual representation. Since escape sequences are forbidden in keys outside the reserved tyre parameter block, escaped and unescaped representations cannot be used to disguise duplicate names.
-
-#### Reserved tyre parameter block
-
-The reserved tyre parameter block is located exclusively at the following root-level JSON path:
-
-`tyre.parameters`
-
-The scanner must track the complete JSON property path to identify this object.
-
-The special tyre parameter rules apply only when:
-- `tyre` is a direct property of the root object;
-- `parameters` is a direct property of that `tyre` object.
-
-The same property name at another path must not activate the tyre-specific rules.
-
-For example, the following object is not a tyre parameter block:
-
-`{"geometry":{"parameters":{"Cd":1}}}`
-
-The `tyre.parameters` block is a vehicle-level block and is defined in Section 8.5.
-
-Its keys follow different rules because tyre model parameter names may contain uppercase characters.
-
-Every key inside `tyre.parameters`, including keys in nested objects, must:
-- match `^[A-Za-z][A-Za-z0-9_]*$`.
-
-The scanner must reject duplicate keys recursively within this block.
-
-JSON `null` values are not permitted anywhere inside `tyre.parameters`, including nested objects and arrays.
-
-The scanner does not apply the general lowercase key pattern to this block.
-
-The tyre parameter block is preserved as the value decoded by `json.loads`, subject to these restrictions. It is not preserved as identical source text.
-
-All numerical values inside `tyre.parameters`, including values nested within objects or arrays, must be finite.
-
-`NaN`, `Inf`, and `-Inf` are invalid and produce `vehkit:invalidParameter`.
-
-This numerical validation is performed after JSON decoding.
-
-The same restriction is checked before serialization.
-
-The scanner must not apply the tyre-specific key rules to other parts of the JSON document.
-
-All scanner violations produce `vehkit:invalidJSONStructure`.
-
-#### Scanner test cases
-
-The following cases must be covered by scanner and loading tests:
-
-| Input | Expected result |
-|---|---|
-| `{"a":1,"a":2}` | Rejected: duplicate key |
-| `{"a":{"b":1,"b":2}}` | Rejected: nested duplicate key |
-| `{"a":{"b":1},"c":{"b":2}}` | Accepted: same key in different objects |
-| `{"x ":5}` | Rejected: invalid key name |
-| `{"loaded-radius":1}` | Rejected: invalid key name |
-| `{"":1}` | Rejected: empty key |
-| `{"\u0061":1,"a":2}` | Rejected: escaped key |
-| `{"Cd":1}` | Rejected: invalid key name |
-| `{"note":"loaded-radius"}` | Accepted: string value |
-| `{"a":"x:"}` | Accepted: colon inside string value |
-| `{"tyre":{"parameters":{"PCX1":1.5}}}` | Accepted: tyre parameter key |
-| `{"geometry":{"parameters":{"Cd":1}}}` | Rejected: invalid key name |
-| `{"tyre":{"parameters":{"A":{"A":1,"A":2}}}}` | Rejected: nested duplicate key |
-| `{"tyre":{"parameters":{"x":1e999}}}` | Rejected: non-finite numerical value |
+All violations produce `vehkit:invalidJSONStructure`.
 
 ### 3.2. JSON Decoding
 
@@ -314,6 +188,7 @@ Python's `json.loads` converts JSON `null` into `None`.
 Consequently:
 - `null` in a nullable numerical scalar field becomes `None` and is accepted;
 - `null` in a non-nullable numerical scalar field becomes `None` and produces `vehkit:invalidParameter`;
+- an empty list `[]` in a numerical scalar field produces `vehkit:invalidJSONStructure` (an artifact of malformed JSON syntax, e.g., `[]` instead of `null`);
 - an explicit zero remains zero;
 - an absent field remains absent.
 
@@ -922,7 +797,7 @@ During JSON serialization, `None` is encoded as JSON `null`.
 
 A `None` value in a non-nullable field must be rejected before calling `json.dumps` and produces `vehkit:invalidParameter`.
 
-`Inf` and `-Inf` are always rejected before serialization because Python `json.dumps` encodes non-finite values as `null` by default (unless `allow_nan=False` is set, which we will use).
+`Inf` and `-Inf` are always rejected before serialization. Python's `json.dumps` function serializes non-finite values as `Infinity` and `NaN` by default. Therefore, the loader must explicitly use `allow_nan=False` to prevent this, and any non-finite value must be caught earlier and produce `vehkit:invalidParameter`.
 
 Non-finite numerical values inside `tyre.parameters` are also rejected before serialization and produce `vehkit:invalidParameter`.
 
