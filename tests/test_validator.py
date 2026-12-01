@@ -8,6 +8,8 @@ from vehkit.errors import (
     AxleOrderMismatchError,
     WheelOrderMismatchError,
 )
+from vehkit.errors import InvalidInertiaError
+from vehkit.models import Vehicle, Geometry, LoadConfigurations, LoadConfiguration, Inertia
 
 
 def test_conflicting_geometry_direct(tmp_path):
@@ -72,3 +74,51 @@ def test_wheel_order_mismatch(tmp_path):
     }''')
     with pytest.raises(WheelOrderMismatchError):
         load(f)
+
+
+def test_negative_inertia():
+    """Test that a negative diagonal is rejected."""
+    vehicle = Vehicle(
+        schema_version="0.1",
+        geometry=Geometry(method="direct", cg_height=0.5),
+        axles=(),
+        load_configurations=LoadConfigurations(
+            reference=LoadConfiguration(mass=1000, inertia=Inertia(ixx=-10.0))
+        )
+    )
+    with pytest.raises(InvalidInertiaError, match="cannot be negative"):
+        from vehkit.validator import validate_inertia
+        validate_inertia(vehicle.load_configurations.reference.inertia)
+
+def test_triangle_inequality():
+    """Test that triangle inequality violations are rejected."""
+    # ixx + iyy < izz (e.g., 1 + 1 < 10)
+    vehicle = Vehicle(
+        schema_version="0.1",
+        geometry=Geometry(method="direct", cg_height=0.5),
+        axles=(),
+        load_configurations=LoadConfigurations(
+            reference=LoadConfiguration(mass=1000, inertia=Inertia(ixx=1.0, iyy=1.0, izz=10.0))
+        )
+    )
+    with pytest.raises(InvalidInertiaError, match="Triangle inequality violated"):
+        from vehkit.validator import validate_inertia
+        validate_inertia(vehicle.load_configurations.reference.inertia)
+
+def test_non_positive_semidefinite():
+    """Test that non-PSD matrices are rejected."""
+    # This matrix has eigenvalues 1, 1, -1 (not PSD)
+    vehicle = Vehicle(
+        schema_version="0.1",
+        geometry=Geometry(method="direct", cg_height=0.5),
+        axles=(),
+        load_configurations=LoadConfigurations(
+            reference=LoadConfiguration(
+                mass=1000, 
+                inertia=Inertia(ixx=1.0, iyy=1.0, izz=1.0, ixy=0.0, ixz=0.0, iyz=2.0)
+            )
+        )
+    )
+    with pytest.raises(InvalidInertiaError, match="not positive semidefinite"):
+        from vehkit.validator import validate_inertia
+        validate_inertia(vehicle.load_configurations.reference.inertia)

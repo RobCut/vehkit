@@ -23,6 +23,7 @@ from vehkit.models import (
     Aerodynamics,
     Absent,
 )
+from vehkit.validator import validate_vehicle
 
 SUPPORTED_SCHEMA_VERSION = "0.1"
 
@@ -219,7 +220,6 @@ def load(filepath: Union[str, Path]) -> Vehicle:
         raise InvalidJSONStructureError(f"Missing mandatory field: {e}") from e
 
     # 6. Semantic validation
-    from vehkit.validator import validate_vehicle
     validate_vehicle(vehicle)
 
     return vehicle

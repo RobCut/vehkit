@@ -1,6 +1,8 @@
 """Validation logic for vehkit vehicle models."""
 
 import re
+import numpy as np
+
 from vehkit.models import Vehicle
 from vehkit.errors import (
     ConflictingGeometryDefinitionError,
@@ -8,6 +10,9 @@ from vehkit.errors import (
     AxleOrderMismatchError,
     WheelOrderMismatchError,
 )
+from vehkit.models import Inertia, Absent
+from vehkit.errors import InvalidInertiaError
+
 
 # Regex to extract prefix and integer suffix from an identifier
 ID_PATTERN = re.compile(r"^(.*)_(\d+)$")
@@ -97,8 +102,60 @@ def validate_ordering(vehicle: Vehicle) -> None:
                     )
 
 
+# Tolerances from DESIGN.md
+ATOL = 1e-10
+RTOL = 1e-8
+
+def validate_inertia(inertia: Inertia) -> None:
+    """Validate the physical consistency of the inertia tensor."""
+    # Extract known diagonal values
+    diag = []
+    for comp in [inertia.ixx, inertia.iyy, inertia.izz]:
+        if isinstance(comp, Absent):
+            diag.append(None)
+        elif comp is None:
+            diag.append(None)
+        else:
+            if comp < 0:
+                raise InvalidInertiaError(f"Diagonal inertia component cannot be negative: {comp}")
+            diag.append(comp)
+
+    # Check triangle inequalities if all three are known
+    if all(d is not None for d in diag):
+        ixx, iyy, izz = diag
+        tol = ATOL + RTOL * np.linalg.norm([ixx, iyy, izz])
+        
+        if (ixx + iyy - izz) < -tol:
+            raise InvalidInertiaError("Triangle inequality violated: ixx + iyy < izz")
+        if (ixx + izz - iyy) < -tol:
+            raise InvalidInertiaError("Triangle inequality violated: ixx + izz < iyy")
+        if (iyy + izz - ixx) < -tol:
+            raise InvalidInertiaError("Triangle inequality violated: iyy + izz < ixx")
+
+    # Check positive semidefiniteness if all 6 components are known
+    all_comps = [inertia.ixx, inertia.iyy, inertia.izz, inertia.ixy, inertia.ixz, inertia.iyz]
+    if all(c is not None and not isinstance(c, Absent) for c in all_comps):
+        ixx, iyy, izz, ixy, ixz, iyz = all_comps
+        
+        # Build the 3x3 matrix
+        I = np.array([
+            [ixx, ixy, ixz],
+            [ixy, iyy, iyz],
+            [ixz, iyz, izz]
+        ])
+        
+        # Compute eigenvalues (they are always real for symmetric matrices)
+        eigenvalues = np.linalg.eigvalsh(I)
+        min_eig = np.min(eigenvalues)
+        
+        tol_psd = ATOL + RTOL * np.linalg.norm(I, 2)  # Spectral norm
+        if min_eig < -tol_psd:
+            raise InvalidInertiaError(f"Matrix is not positive semidefinite. Minimum eigenvalue: {min_eig}")
+
 def validate_vehicle(vehicle: Vehicle) -> None:
     """Run all semantic validations in the correct order."""
     validate_geometry(vehicle)
     validate_ordering(vehicle)
-    # TODO: Add inertia validation, tyre validation, etc.
+    validate_inertia(vehicle.load_configurations.reference.inertia)
+    if vehicle.load_configurations.alternative:
+        validate_inertia(vehicle.load_configurations.alternative.inertia)
