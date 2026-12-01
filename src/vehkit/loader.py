@@ -6,7 +6,23 @@ import re
 from pathlib import Path
 from typing import Union, Any
 
-from vehkit.errors import InvalidJSONStructureError, UnsupportedSchemaVersionError
+from vehkit.errors import (
+    InvalidJSONStructureError,
+    UnsupportedSchemaVersionError,
+    InvalidParameterError,
+)
+from vehkit.models import (
+    Vehicle,
+    Geometry,
+    Axle,
+    Wheel,
+    LoadConfigurations,
+    LoadConfiguration,
+    Inertia,
+    Tyre,
+    Aerodynamics,
+    Absent,
+)
 
 SUPPORTED_SCHEMA_VERSION = "0.1"
 
@@ -37,7 +53,6 @@ def _validate_keys(data: Any, current_path: str = "") -> None:
         for key, value in data.items():
             new_path = f"{current_path}.{key}" if current_path else key
             
-            # Determine if we are inside the special tyre.parameters block
             if current_path == "tyre.parameters":
                 if not TYRE_KEY_PATTERN.match(key):
                     raise InvalidJSONStructureError(
@@ -49,7 +64,6 @@ def _validate_keys(data: Any, current_path: str = "") -> None:
                         f"Invalid key name: '{key}'. Must match {STANDARD_KEY_PATTERN.pattern}"
                     )
             
-            # Recurse
             _validate_keys(value, new_path)
             
     elif isinstance(data, list):
@@ -57,31 +71,116 @@ def _validate_keys(data: Any, current_path: str = "") -> None:
             _validate_keys(item, current_path)
 
 
-def load(filepath: Union[str, Path]) -> dict:
-    """Load a vehicle JSON file, validate basic structure, and return the dictionary.
+def _check_tyre_values(params: Any) -> None:
+    """Recursively check for nulls and non-finite numbers in tyre.parameters."""
+    if isinstance(params, dict):
+        for v in params.values():
+            _check_tyre_values(v)
+    elif isinstance(params, list):
+        for item in params:
+            _check_tyre_values(item)
+    elif params is None:
+        raise InvalidJSONStructureError("Null value inside tyre.parameters is not allowed.")
+    elif isinstance(params, float) and not math.isfinite(params):
+        raise InvalidParameterError("Non-finite numerical value inside tyre.parameters.")
+
+
+def _build_vehicle(data: dict) -> Vehicle:
+    """Convert the raw dictionary into dataclasses."""
     
-    Args:
-        filepath: Path to the JSON file.
+    # 1. Geometry
+    geom_data = data["geometry"]
+    geometry = Geometry(
+        method=geom_data["method"],
+        cg_height=geom_data.get("cg_height"),
+        wheelbase=geom_data.get("wheelbase"),
+        front_weight_distribution=geom_data.get("front_weight_distribution"),
+    )
+
+    # 2. Axles
+    axles_list = []
+    for ax_data in data["axles"]:
+        wheels_list = []
+        for w_data in ax_data["wheels"]:
+            wheels_list.append(Wheel(
+                id=w_data["id"],
+                y=w_data["y"],
+                loaded_radius=w_data.get("loaded_radius")
+            ))
+        axles_list.append(Axle(
+            id=ax_data["id"],
+            wheels=tuple(wheels_list),
+            x=ax_data.get("x")
+        ))
+
+    # 3. Load Configurations
+    def _build_load_config(cfg_data: dict) -> LoadConfiguration:
+        inert_data = cfg_data["inertia"]
+        inertia = Inertia(
+            ixx=inert_data.get("ixx", Absent.ABSENT),
+            iyy=inert_data.get("iyy", Absent.ABSENT),
+            izz=inert_data.get("izz", Absent.ABSENT),
+            ixy=inert_data.get("ixy", Absent.ABSENT),
+            ixz=inert_data.get("ixz", Absent.ABSENT),
+            iyz=inert_data.get("iyz", Absent.ABSENT),
+        )
         
-    Returns:
-        The parsed JSON dictionary.
+        cg_off = cfg_data.get("cg_offset")
+        cg_offset_tuple = tuple(cg_off) if cg_off is not None else None
         
-    Raises:
-        InvalidJSONStructureError: If the file cannot be read, JSON is invalid, 
-            keys are invalid, or duplicates are found.
-        UnsupportedSchemaVersionError: If schema_version is valid but not supported.
-    """
+        return LoadConfiguration(
+            mass=cfg_data["mass"],
+            inertia=inertia,
+            cg_offset=cg_offset_tuple
+        )
+
+    lc_data = data["load_configurations"]
+    load_configurations = LoadConfigurations(
+        reference=_build_load_config(lc_data["reference"]),
+        alternative=_build_load_config(lc_data["alternative"]) if "alternative" in lc_data else None
+    )
+
+    # 4. Tyre
+    tyre = None
+    if "tyre" in data:
+        tyre_data = data["tyre"]
+        _check_tyre_values(tyre_data["parameters"])
+        tyre = Tyre(
+            model=tyre_data["model"],
+            parameters=tyre_data["parameters"]
+        )
+
+    # 5. Aerodynamics
+    aero = None
+    if "aerodynamics" in data:
+        aero_data = data["aerodynamics"]
+        aero = Aerodynamics(
+            cd=aero_data.get("cd", Absent.ABSENT),
+            cl=aero_data.get("cl", Absent.ABSENT),
+            reference_area=aero_data.get("reference_area", Absent.ABSENT),
+        )
+
+    return Vehicle(
+        schema_version=data["schema_version"],
+        geometry=geometry,
+        axles=tuple(axles_list),
+        load_configurations=load_configurations,
+        tyre=tyre,
+        aerodynamics=aero
+    )
+
+
+def load(filepath: Union[str, Path]) -> Vehicle:
+    """Load a vehicle JSON file, validate structure, and return a Vehicle object."""
     # 1. Read the file with strict JSON parsing rules
     try:
         with open(filepath, "r", encoding="utf-8") as f:
             text = f.read()
             
-        # Check first significant character
         stripped = text.lstrip('\ufeff \t\n\r')
         if not stripped.startswith("{"):
             raise InvalidJSONStructureError("JSON root must start with an object '{'.")
             
-        # Parse with hooks
         data = json.loads(
             text,
             object_pairs_hook=_reject_duplicates,
@@ -93,11 +192,11 @@ def load(filepath: Union[str, Path]) -> dict:
     except FileNotFoundError as e:
         raise InvalidJSONStructureError(f"File not found: {filepath}") from e
 
-    # 2. Validate root is a dictionary
+    # 2. Validate root
     if not isinstance(data, dict):
         raise InvalidJSONStructureError("JSON root must be an object.")
 
-    # 3. Validate keys recursively
+    # 3. Validate keys
     _validate_keys(data)
 
     # 4. Validate schema_version
@@ -113,7 +212,8 @@ def load(filepath: Union[str, Path]) -> dict:
             f"Schema version '{version}' is not supported. Expected '{SUPPORTED_SCHEMA_VERSION}'."
         )
 
-    # TODO: Check tyre.parameters for None values and non-finite floats.
-    # TODO: Convert dictionary to dataclasses.
-
-    return data
+    # 5. Build dataclasses (will raise KeyError if mandatory fields are missing, which we catch)
+    try:
+        return _build_vehicle(data)
+    except KeyError as e:
+        raise InvalidJSONStructureError(f"Missing mandatory field: {e}") from e

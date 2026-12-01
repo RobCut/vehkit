@@ -2,14 +2,15 @@
 
 import pytest
 from vehkit.loader import load
-from vehkit.errors import InvalidJSONStructureError, UnsupportedSchemaVersionError
+from vehkit.errors import InvalidJSONStructureError, UnsupportedSchemaVersionError, InvalidParameterError
+from vehkit.models import Vehicle
 
 
 def test_load_valid_file():
     """Test loading a structurally valid JSON file."""
-    data = load("tests/fixtures/minimal_valid.json")
-    assert isinstance(data, dict)
-    assert data["schema_version"] == "0.1"
+    vehicle = load("tests/fixtures/minimal_valid.json")
+    assert isinstance(vehicle, Vehicle)
+    assert vehicle.schema_version == "0.1"
 
 
 def test_load_missing_file():
@@ -57,16 +58,35 @@ def test_load_invalid_key_name(tmp_path):
 def test_load_valid_tyre_key(tmp_path):
     """Test that uppercase keys inside tyre.parameters are allowed."""
     tyre_file = tmp_path / "tyre.json"
-    # A minimal valid vehicle with an uppercase tyre parameter
     tyre_file.write_text('''{
         "schema_version": "0.1",
+        "geometry": {"method": "direct", "cg_height": 0.5},
+        "axles": [{"id": "axle_1", "x": 1.0, "wheels": [{"id": "wheel_1", "y": 0.8, "loaded_radius": 0.3}]}],
+        "load_configurations": {"reference": {"mass": 1000, "inertia": {}}},
         "tyre": {
             "model": "MF61",
-            "parameters": {
-                "PCX1": 1.5
-            }
+            "parameters": {"PCX1": 1.5}
         }
     }''')
     
-    data = load(tyre_file)
-    assert data["tyre"]["parameters"]["PCX1"] == 1.5
+    vehicle = load(tyre_file)
+    assert vehicle.tyre.model == "MF61"
+    assert vehicle.tyre.parameters["PCX1"] == 1.5
+
+
+def test_load_tyre_with_null(tmp_path):
+    """Test that a null value inside tyre.parameters is rejected."""
+    tyre_file = tmp_path / "tyre.json"
+    tyre_file.write_text('''{
+        "schema_version": "0.1",
+        "geometry": {"method": "direct", "cg_height": 0.5},
+        "axles": [{"id": "axle_1", "x": 1.0, "wheels": [{"id": "wheel_1", "y": 0.8, "loaded_radius": 0.3}]}],
+        "load_configurations": {"reference": {"mass": 1000, "inertia": {}}},
+        "tyre": {
+            "model": "MF61",
+            "parameters": {"PCX1": null}
+        }
+    }''')
+    
+    with pytest.raises(InvalidJSONStructureError, match="Null value inside tyre.parameters"):
+        load(tyre_file)
