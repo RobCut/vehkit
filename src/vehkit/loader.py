@@ -136,15 +136,16 @@ def _build_vehicle(data: dict) -> Vehicle:
         )
 
     lc_data = data["load_configurations"]
+    alt_data = lc_data.get("alternative")
     load_configurations = LoadConfigurations(
         reference=_build_load_config(lc_data["reference"]),
-        alternative=_build_load_config(lc_data["alternative"]) if "alternative" in lc_data else None
+        alternative=_build_load_config(alt_data) if alt_data is not None else None
     )
 
     # 4. Tyre
     tyre = None
-    if "tyre" in data:
-        tyre_data = data["tyre"]
+    tyre_data = data.get("tyre")
+    if tyre_data is not None:
         _check_tyre_values(tyre_data["parameters"])
         tyre = Tyre(
             model=tyre_data["model"],
@@ -153,8 +154,8 @@ def _build_vehicle(data: dict) -> Vehicle:
 
     # 5. Aerodynamics
     aero = None
-    if "aerodynamics" in data:
-        aero_data = data["aerodynamics"]
+    aero_data = data.get("aerodynamics")
+    if aero_data is not None:
         aero = Aerodynamics(
             cd=aero_data.get("cd", Absent.ABSENT),
             cl=aero_data.get("cl", Absent.ABSENT),
