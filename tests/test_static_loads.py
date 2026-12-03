@@ -4,11 +4,14 @@ import pytest
 from vehkit.loader import load
 from vehkit.errors import UnsupportedAxleCountError
 from vehkit import static_loads
+from pathlib import Path
+
+FIX = Path(__file__).parent / "fixtures"
 
 
 def test_static_loads_direct():
     """Test static axle loads with direct geometry."""
-    vehicle = load("tests/fixtures/minimal_valid.json")
+    vehicle = load(FIX / "minimal_valid.json")
     loads = static_loads.axles(vehicle)
     
     # Fixture: mass=1000 kg, x_front=1.3, x_rear=-1.3
@@ -20,7 +23,7 @@ def test_static_loads_direct():
 
 def test_static_loads_sum_to_weight():
     """Test that axle loads sum to total vehicle weight."""
-    vehicle = load("tests/fixtures/minimal_valid.json")
+    vehicle = load(FIX / "minimal_valid.json")
     loads = static_loads.axles(vehicle)
     
     mass = vehicle.load_configurations.reference.mass

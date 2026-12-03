@@ -5,12 +5,15 @@ import pytest
 from vehkit.loader import load
 from vehkit.saver import save
 from vehkit.models import Absent
+from pathlib import Path
+
+FIX = Path(__file__).parent / "fixtures"
 
 
 def test_save_round_trip(tmp_path):
     """Test that loading and saving a file preserves the data."""
     # 1. Load the original file
-    vehicle = load("tests/fixtures/minimal_valid.json")
+    vehicle = load(FIX / "minimal_valid.json")
     
     # 2. Save it to a new temporary file
     out_file = tmp_path / "saved.json"
@@ -25,7 +28,7 @@ def test_save_round_trip(tmp_path):
 
 def test_save_absent_and_null(tmp_path):
     """Test that Absent fields are omitted and None fields become null."""
-    vehicle = load("tests/fixtures/minimal_valid.json")
+    vehicle = load(FIX / "minimal_valid.json")
     
     out_file = tmp_path / "saved.json"
     save(vehicle, out_file)

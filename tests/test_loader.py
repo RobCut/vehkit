@@ -4,11 +4,14 @@ import pytest
 from vehkit.loader import load
 from vehkit.errors import InvalidJSONStructureError, UnsupportedSchemaVersionError, InvalidParameterError
 from vehkit.models import Vehicle
+from pathlib import Path
+
+FIX = Path(__file__).parent / "fixtures"
 
 
 def test_load_valid_file():
     """Test loading a structurally valid JSON file."""
-    vehicle = load("tests/fixtures/minimal_valid.json")
+    vehicle = load(FIX / "minimal_valid.json")
     assert isinstance(vehicle, Vehicle)
     assert vehicle.schema_version == "0.1"
 
@@ -16,7 +19,7 @@ def test_load_valid_file():
 def test_load_missing_file():
     """Test loading a file that does not exist."""
     with pytest.raises(FileNotFoundError):
-        load("tests/fixtures/does_not_exist.json")
+        load(FIX / "does_not_exist.json")
 
 
 def test_load_invalid_syntax(tmp_path):
