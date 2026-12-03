@@ -158,7 +158,7 @@ _OMIT_IF_NONE = {"x", "wheelbase", "front_weight_distribution", "cg_offset",
                  "tyre", "aerodynamics", "alternative"}
 
 
-def _clean(value):
+def _clean(value: Any) -> Any:
     if isinstance(value, dict):
         return {k: _clean(v) for k, v in value.items()
                 if v is not Absent.ABSENT and not (v is None and k in _OMIT_IF_NONE)}

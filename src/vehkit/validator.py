@@ -43,6 +43,7 @@ def validate_ordering(vehicle: Vehicle) -> None:
             curr_axle = vehicle.axles[i]
             next_axle = vehicle.axles[i + 1]
             # x must be decreasing (front to rear)
+            assert curr_axle.x is not None and next_axle.x is not None
             if curr_axle.x < next_axle.x:
                 raise AxleOrderMismatchError(
                     f"Axle '{curr_axle.id}' (x={curr_axle.x}) is behind "
