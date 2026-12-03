@@ -2,7 +2,7 @@
 
 from vehkit.loader import load
 from vehkit.saver import save
-from vehkit.validator import validate_vehicle
+from vehkit.validator import validate_vehicle as validate
 from vehkit import geometry
 from vehkit import static_loads
 from vehkit.models import (
@@ -22,7 +22,7 @@ __version__ = "0.1.0a1"
 __all__ = [
     "load",
     "save",
-    "validate_vehicle",
+    "validate",
     "geometry",
     "static_loads",
     "Vehicle",

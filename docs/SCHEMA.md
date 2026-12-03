@@ -124,9 +124,13 @@ The loader must enforce the following constraints before and during parsing:
 
 All violations produce `vehkit:invalidJSONStructure`.
 
+A file that is not valid UTF-8, or that starts with a byte order mark,
+also produces `vehkit:invalidJSONStructure`. A file that does not exist
+is not a data error: Python's `FileNotFoundError` is propagated.
+
 ### 3.2. JSON Decoding
 
-After successful scanning, the JSON text is passed to Python's `json.loads`.
+The JSON text is passed to Python's `json.loads`.
 
 Any decoding exception is rethrown as:
 
@@ -154,24 +158,19 @@ A syntactically valid but unsupported version produces:
 
 After schema version validation, loading proceeds in the following order:
 
-1. Recursively normalize the shape of all defined collections.
-2. Validate field presence, JSON-derived Python types, and dimensions. A `None` value must be accepted at this stage as a possible representation of JSON `null`.
-3. Validate nullability for all numerical scalar fields.
-4. Validate numerical constraints, including finiteness of known values.
-5. Complete semantic and cross-field validation in the following order:
-   - validate mandatory and mutually exclusive fields;
-   - validate conditional field requirements;
-   - validate the number of axles;
-   - validate axle and wheel ordering;
-   - complete the remaining semantic checks.
+1. Wrap a single axle or wheel object into a list.
+2. Check the data contract block by block: field presence, unrecognized
+   fields, types, nullability, numerical constraints, identifiers and
+   method-exclusive fields.
+3. Build the internal dataclasses.
+4. Validate the number of axles, then axle and wheel ordering, then the
+   physical validity of the inertia tensors.
 
-The detailed rules for numerical normalization are defined in Section 4.1.
+`save` and `validate` apply steps 2 and 4 to the in-memory vehicle.
 
-Collection normalization is defined in Section 4.3.
-
-The order of these operations is significant.
-
-In particular, for `static_load_based` geometry, field presence and method conflicts are checked before axle count. Axle count is checked before axle ordering.
+The order of these operations is significant. In particular, for
+`static_load_based` geometry, method conflicts are reported before an
+unsupported axle count, and the axle count is checked before ordering.
 
 ---
 
@@ -188,7 +187,7 @@ Python's `json.loads` converts JSON `null` into `None`.
 Consequently:
 - `null` in a nullable numerical scalar field becomes `None` and is accepted;
 - `null` in a non-nullable numerical scalar field becomes `None` and produces `vehkit:invalidParameter`;
-- an empty list `[]` in a numerical scalar field produces `vehkit:invalidJSONStructure` (an artifact of malformed JSON syntax, e.g., `[]` instead of `null`);
+- an empty list `[]` in a numerical scalar field has an incompatible type and produces `vehkit:invalidJSONStructure`;
 - an explicit zero remains zero;
 - an absent field remains absent.
 
@@ -457,12 +456,13 @@ The presence of a forbidden field produces `vehkit:conflictingGeometryDefinition
 
 Geometry validation follows this precedence:
 
-1. Validate the presence of mandatory and conditional fields and check method-exclusive fields.
-2. Validate the number of axles required by the selected method.
-3. Validate axle ordering.
-4. Complete the remaining geometry value and consistency checks.
+1. Field presence, method-exclusive fields and value constraints.
+2. The number of axles required by the selected method.
+3. Axle ordering.
 
-This precedence ensures that a vehicle using `static_load_based` geometry with three axles and an `axles[].x` field is rejected first for the conflicting geometry definition.
+This precedence ensures that a vehicle using `static_load_based` geometry
+with three axles and an `axles[].x` field is rejected first for the
+conflicting geometry definition.
 
 The missing-field, nullability, axle-count, and ordering errors are classified in Section 7.
 
@@ -735,7 +735,7 @@ The `aerodynamics` object is optional and represents constant-coefficient aerody
 | `aerodynamics.cl` | scalar numeric | No | Yes | — | Finite if known |
 | `aerodynamics.reference_area` | scalar numeric | No | Yes | m² | Positive if known |
 
-> Status: the block is accepted but not yet validated (planned for v0.1.0).
+> Status: field names and block structure are checked; values are not yet validated (planned for v0.1.0).
 
 #### 8.8.1. Interpretation of the Fields
 
@@ -797,7 +797,10 @@ During JSON serialization, `None` is encoded as JSON `null`.
 
 A `None` value in a non-nullable field must be rejected before calling `json.dumps` and produces `vehkit:invalidParameter`.
 
-`Inf` and `-Inf` are always rejected before serialization. Python's `json.dumps` function serializes non-finite values as `Infinity` and `NaN` by default. Therefore, the loader must explicitly use `allow_nan=False` to prevent this, and any non-finite value must be caught earlier and produce `vehkit:invalidParameter`.
+`NaN`, `Inf` and `-Inf` are always rejected before serialization and
+produce `vehkit:invalidParameter`. As a second safeguard, the saver calls
+`json.dumps` with `allow_nan=False`, because the default would write
+`NaN` and `Infinity`.
 
 Non-finite numerical values inside `tyre.parameters` are also rejected before serialization and produce `vehkit:invalidParameter`.
 
@@ -838,6 +841,9 @@ JSON files must be written using:
 - no UTF-8 BOM;
 - `indent=2` enabled;
 - a final newline character.
+
+The text is encoded completely before the file is opened, so a failed
+save does not leave a truncated file.
 
 Pretty printing is required to keep version-controlled JSON files readable and suitable for reviewing changes.
 

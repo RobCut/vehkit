@@ -10,12 +10,11 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
-    "numpy",
-    "scipy",
-    "matplotlib",
+    "numpy"
 ]
 
 [project.optional-dependencies]
+plot = ["matplotlib"]
 dev = ["pytest"]
 
 [tool.setuptools.packages.find]

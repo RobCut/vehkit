@@ -7,7 +7,7 @@ A Python toolbox for vehicle data management: a JSON schema for vehicle
 definitions, a strict validator with identifiable error identifiers, and
 derived geometric properties.
 
-![Wheel centre positions for a generic segment C road car](results/vehicle_plan.png)
+![Wheel centre positions for a generic segment C road car](results/vehicle_layout.png)
 
 ## Problem
 
@@ -29,8 +29,8 @@ the schema, and returns a canonical Python dataclass. From that object, it
 calculates geometric properties that downstream projects need:
 
 - `vehkit.load("data/road_car.json")` — read a JSON file into a Vehicle dataclass.
-- `vehkit.validate(vehicle)` — check structural and physical constraints,
-  normalize collections, and return the canonical form.
+- `vehkit.validate(vehicle)` — check structural and physical constraints
+  and return the vehicle.
 - `vehkit.save(vehicle, "output.json")` — validate and write back to JSON,
   with pretty printing and UTF-8 without BOM.
 - `vehkit.geometry.wheelbase(vehicle)` — distance between the first and
@@ -44,7 +44,8 @@ calculates geometric properties that downstream projects need:
 - `vehkit.geometry.wheel_centres_strict(vehicle)` — same as `wheel_centres`
   but raises `vehkit:missingData` when any required component is unknown.
 - `vehkit.static_loads.axles(vehicle)` — static vertical loads on each
-  axle for two-axle vehicles.
+  axle for two-axle vehicles; raises `vehkit:invalidParameter` if the CG
+  is outside the wheelbase.
 
 ## What it is not
 
@@ -57,10 +58,10 @@ same portfolio.
 
 The JSON schema is versioned (`schema_version: "0.1"`) and documented in
 `docs/SCHEMA.md`. It covers geometry (axles, wheels, CG), mass and
-inertia, load configurations (reference and alternative), static axle
-loads, and the tyre block (structural and finiteness constraints; no
-model-specific interpretation). The aerodynamics block is reserved but
-not yet validated.
+inertia, load configurations (reference and alternative), the tyre block
+(structural and finiteness constraints; no model-specific interpretation)
+and the aerodynamics block (field names only; values are not yet
+validated). Static axle loads are derived quantities and are never stored.
 
 Validation is strict and produces identifiable error identifiers
 (`vehkit:invalidJSONStructure`, `vehkit:invalidParameter`,
@@ -87,18 +88,19 @@ and mutual exclusivity between geometry definition methods.
 - Round-trip preservation of assigned data (`load` → `save` → `load`).
 - Distinction between absent, unknown (null) and zero-valued data is
   preserved through the round-trip.
+- Geometry and static loads agree with the legacy MATLAB implementation
+(`tests/reference/`) with a relative tolerance of 1e-8.
 
 ## Limitations
 
 This is the **alpha** scope. The following are deliberately deferred to
 the v0.1.0 release:
 
-- Aerodynamic calculations (the block is reserved in the schema but not
-  validated).
+- Aerodynamic calculations and validation of aerodynamic values
+  (unrecognized keys in the block are already rejected).
 - Individual wheel load distribution within an axle.
 - Semantic validation of tyre parameters (model-specific interpretation
   of PCX1, PDY1, etc.; structural and finiteness validation is done).
-- The aerodynamics block is accepted without checks; non-finite values (e.g., `NaN`, `Inf`) are rejected before serialization.
 
 Road surface is assumed to be flat and horizontal. Loaded radii are the
 values specified in the reference configuration; variations due to static
@@ -121,6 +123,10 @@ To reproduce:
 2. Run the test suite:
 
    ```pytest```
+
+3. Regenerate the figure:
+
+   ```python examples/plot_vehicle.py```
 
 ## Documentation
 

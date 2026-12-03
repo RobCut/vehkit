@@ -36,9 +36,9 @@ def test_static_loads_wrong_axle_count(tmp_path):
         "schema_version": "0.1",
         "geometry": {"method": "direct", "cg_height": 0.5},
         "axles": [
-            {"id": "axle_1", "x": 1.5, "wheels": [{"id": "wheel_1", "y": 0.8}]},
-            {"id": "axle_2", "x": 0.0, "wheels": [{"id": "wheel_2", "y": 0.8}]},
-            {"id": "axle_3", "x": -1.5, "wheels": [{"id": "wheel_3", "y": 0.8}]}
+            {"id": "axle_1", "x": 1.5, "wheels": [{"id": "wheel_1", "y": 0.8, "loaded_radius": 0.3}]},
+            {"id": "axle_2", "x": 0.0, "wheels": [{"id": "wheel_2", "y": 0.8, "loaded_radius": 0.3}]},
+            {"id": "axle_3", "x": -1.5, "wheels": [{"id": "wheel_3", "y": 0.8, "loaded_radius": 0.3}]}
         ],
         "load_configurations": {"reference": {"mass": 1500, "inertia": {}}}
     }''')

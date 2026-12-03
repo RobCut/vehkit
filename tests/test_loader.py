@@ -15,7 +15,7 @@ def test_load_valid_file():
 
 def test_load_missing_file():
     """Test loading a file that does not exist."""
-    with pytest.raises(InvalidJSONStructureError, match="File not found"):
+    with pytest.raises(FileNotFoundError):
         load("tests/fixtures/does_not_exist.json")
 
 
@@ -70,6 +70,7 @@ def test_load_valid_tyre_key(tmp_path):
     }''')
     
     vehicle = load(tyre_file)
+    assert vehicle.tyre is not None
     assert vehicle.tyre.model == "MF61"
     assert vehicle.tyre.parameters["PCX1"] == 1.5
 

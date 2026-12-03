@@ -9,7 +9,6 @@ from typing import Union, Any
 from vehkit.errors import (
     InvalidJSONStructureError,
     UnsupportedSchemaVersionError,
-    InvalidParameterError,
 )
 from vehkit.models import (
     Vehicle,
@@ -23,9 +22,11 @@ from vehkit.models import (
     Aerodynamics,
     Absent,
 )
+from vehkit import schema
 from vehkit.validator import validate_vehicle
 
 SUPPORTED_SCHEMA_VERSION = "0.1"
+VERSION_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 # Regex for standard keys (lowercase, digits, underscores)
 STANDARD_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -54,7 +55,7 @@ def _validate_keys(data: Any, current_path: str = "") -> None:
         for key, value in data.items():
             new_path = f"{current_path}.{key}" if current_path else key
             
-            if current_path == "tyre.parameters":
+            if f"{current_path}.".startswith("tyre.parameters."):
                 if not TYRE_KEY_PATTERN.match(key):
                     raise InvalidJSONStructureError(
                         f"Invalid tyre parameter key: '{key}'. Must match {TYRE_KEY_PATTERN.pattern}"
@@ -70,20 +71,6 @@ def _validate_keys(data: Any, current_path: str = "") -> None:
     elif isinstance(data, list):
         for item in data:
             _validate_keys(item, current_path)
-
-
-def _check_tyre_values(params: Any) -> None:
-    """Recursively check for nulls and non-finite numbers in tyre.parameters."""
-    if isinstance(params, dict):
-        for v in params.values():
-            _check_tyre_values(v)
-    elif isinstance(params, list):
-        for item in params:
-            _check_tyre_values(item)
-    elif params is None:
-        raise InvalidJSONStructureError("Null value inside tyre.parameters is not allowed.")
-    elif isinstance(params, float) and not math.isfinite(params):
-        raise InvalidParameterError("Non-finite numerical value inside tyre.parameters.")
 
 
 def _build_vehicle(data: dict) -> Vehicle:
@@ -146,7 +133,6 @@ def _build_vehicle(data: dict) -> Vehicle:
     tyre = None
     tyre_data = data.get("tyre")
     if tyre_data is not None:
-        _check_tyre_values(tyre_data["parameters"])
         tyre = Tyre(
             model=tyre_data["model"],
             parameters=tyre_data["parameters"]
@@ -172,6 +158,16 @@ def _build_vehicle(data: dict) -> Vehicle:
     )
 
 
+def _normalize_collections(data: dict) -> None:
+    """Wrap a single axle or wheel object into a list (SCHEMA §4.3)."""
+    if isinstance(data.get("axles"), dict):
+        data["axles"] = [data["axles"]]
+    axles = data.get("axles")
+    for axle in axles if isinstance(axles, list) else []:
+        if isinstance(axle, dict) and isinstance(axle.get("wheels"), dict):
+            axle["wheels"] = [axle["wheels"]]
+
+
 def load(filepath: Union[str, Path]) -> Vehicle:
     """Load a vehicle JSON file, validate structure, and return a Vehicle object."""
     # 1. Read the file with strict JSON parsing rules
@@ -191,8 +187,8 @@ def load(filepath: Union[str, Path]) -> Vehicle:
         
     except json.JSONDecodeError as e:
         raise InvalidJSONStructureError(f"Invalid JSON syntax: {e}") from e
-    except FileNotFoundError as e:
-        raise InvalidJSONStructureError(f"File not found: {filepath}") from e
+    except UnicodeDecodeError as e:
+        raise InvalidJSONStructureError(f"File is not valid UTF-8: {e}") from e
 
     # 2. Validate root
     if not isinstance(data, dict):
@@ -206,19 +202,18 @@ def load(filepath: Union[str, Path]) -> Vehicle:
         raise InvalidJSONStructureError("Missing mandatory field: 'schema_version'.")
     
     version = data["schema_version"]
-    if not isinstance(version, str):
-        raise InvalidJSONStructureError("'schema_version' must be a string.")
+    if not isinstance(version, str) or not VERSION_PATTERN.fullmatch(version):
+        raise InvalidJSONStructureError("'schema_version' must be a 'MAJOR.MINOR' string.")
 
     if version != SUPPORTED_SCHEMA_VERSION:
         raise UnsupportedSchemaVersionError(
             f"Schema version '{version}' is not supported. Expected '{SUPPORTED_SCHEMA_VERSION}'."
         )
 
-        # 5. Build dataclasses
-    try:
-        vehicle = _build_vehicle(data)
-    except KeyError as e:
-        raise InvalidJSONStructureError(f"Missing mandatory field: {e}") from e
+    # 5. Normalize single-object collections, check the contract, build
+    _normalize_collections(data)
+    schema.check(data, from_json=True)
+    vehicle = _build_vehicle(data)
 
     # 6. Semantic validation
     validate_vehicle(vehicle)

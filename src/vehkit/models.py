@@ -4,7 +4,7 @@ This module defines the core immutable data structures (dataclasses)
 used to represent a vehicle, its geometry, mass properties, and subsystems.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from typing import Dict, Any
 from enum import Enum
 
@@ -152,3 +152,24 @@ class Vehicle:
     load_configurations: LoadConfigurations
     tyre: Tyre | None = None
     aerodynamics: Aerodynamics | None = None
+
+# Fields whose None means "not present" (all the others serialize as null)
+_OMIT_IF_NONE = {"x", "wheelbase", "front_weight_distribution", "cg_offset",
+                 "tyre", "aerodynamics", "alternative"}
+
+
+def _clean(value):
+    if isinstance(value, dict):
+        return {k: _clean(v) for k, v in value.items()
+                if v is not Absent.ABSENT and not (v is None and k in _OMIT_IF_NONE)}
+    if isinstance(value, (list, tuple)):
+        return [_clean(v) for v in value]
+    return value
+
+
+def to_dict(vehicle: Vehicle) -> dict:
+    """Plain-dict form of a vehicle, as it is written to JSON."""
+    data = _clean(asdict(vehicle))
+    if vehicle.tyre is not None:  # uninterpreted block: never filtered
+        data["tyre"]["parameters"] = vehicle.tyre.parameters
+    return data

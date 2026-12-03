@@ -98,7 +98,6 @@ The following features are included:
   explicitly unknown. The error message distinguishes absent data from
   explicitly unknown data.
 
-- A validated vehicle carries the in-memory flag `geometry.x_is_derived`, so that it can be validated again. The flag and the derived `axles[].x` are never serialized.
 
 **Static axle loads**
 
@@ -158,8 +157,8 @@ The following features are included:
 - Optional tyre representation at vehicle level.
 - In v0.1, the vehicle supports a single tyre model identifier and one uninterpreted parameter block shared by all wheels.
 - When the `tyre` block is present, `tyre.model` must be a non-empty string and `tyre.parameters` must be a dict.
-- All numerical values inside `tyre.parameters`, including values nested within objects or arrays, must be finite. `None`, `Inf` and `-Inf` are invalid and produce `vehkit:invalidParameter`.
-- A `null` value supplied anywhere inside `tyre.parameters` produces `vehkit:invalidJSONStructure`.
+- All numerical values inside `tyre.parameters`, including values nested within objects or arrays, must be finite. Non-finite values, and `None` in an in-memory vehicle, produce `vehkit:invalidParameter`.
+- A `null` value anywhere inside `tyre.parameters` in a JSON file produces `vehkit:invalidJSONStructure`.
 - Model-specific parameter validation (interpretation of `PCX1`, `PDY1`, etc.) is outside the scope of v0.1 and belongs to the corresponding tyre-model project.
 
 **Data management**
@@ -281,6 +280,8 @@ The following identifiable error identifiers are defined for v0.1:
 | `vehkit:invalidInertia` | The specified inertia tensor violates the applicable mathematical or physical validity conditions. |
 | `vehkit:invalidParameter` | A parameter contains an invalid value, including non-finite values, values outside its permitted range, unknown values not permitted by the schema, invalid or duplicate identifiers, empty strings where prohibited, invalid enumeration values, or null values not permitted by the corresponding field definition, or a CG outside the wheelbase in static load calculations. |
 | `vehkit:axleOrderMismatch` | Axles are not ordered from front to rear according to their assigned longitudinal positions. |
+
+A missing input file raises Python's `FileNotFoundError`, not a vehkit error.
 
 Additional identifiers may be introduced when required by specific validation functions.
 

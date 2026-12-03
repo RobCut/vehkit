@@ -1,7 +1,7 @@
 """Static axle load calculations for vehkit vehicles."""
 
 from vehkit.models import Vehicle
-from vehkit.errors import UnsupportedAxleCountError
+from vehkit.errors import InvalidParameterError, UnsupportedAxleCountError
 from vehkit.geometry import cg_to_axles
 
 GRAVITY = 9.80665  # m/s²
@@ -31,6 +31,8 @@ def axles(vehicle: Vehicle) -> list[float]:
     
     # x_front > 0, x_rear < 0
     x_front, x_rear = cg_to_axles(vehicle)
+    if not x_rear <= 0.0 <= x_front or x_front == x_rear:
+        raise InvalidParameterError("CG is outside the wheelbase.")
     wheelbase = x_front - x_rear
     
     # Static equilibrium

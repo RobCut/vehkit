@@ -18,7 +18,7 @@ def test_conflicting_geometry_direct(tmp_path):
     f.write_text('''{
         "schema_version": "0.1",
         "geometry": {"method": "direct", "cg_height": 0.5, "wheelbase": 2.0},
-        "axles": [{"id": "axle_1", "x": 1.0, "wheels": [{"id": "wheel_1", "y": 0.8}]}],
+        "axles": [{"id": "axle_1", "x": 1.0, "wheels": [{"id": "wheel_1", "y": 0.8, "loaded_radius": 0.3}]}],
         "load_configurations": {"reference": {"mass": 1000, "inertia": {}}}
     }''')
     with pytest.raises(ConflictingGeometryDefinitionError, match="geometry.wheelbase"):
@@ -32,9 +32,9 @@ def test_unsupported_axle_count(tmp_path):
         "schema_version": "0.1",
         "geometry": {"method": "static_load_based", "cg_height": 0.5, "wheelbase": 2.5, "front_weight_distribution": 0.6},
         "axles": [
-            {"id": "axle_1", "wheels": [{"id": "wheel_1", "y": 0.8}]},
-            {"id": "axle_2", "wheels": [{"id": "wheel_2", "y": 0.8}]},
-            {"id": "axle_3", "wheels": [{"id": "wheel_3", "y": 0.8}]}
+            {"id": "axle_1", "wheels": [{"id": "wheel_1", "y": 0.8, "loaded_radius": 0.3}]},
+            {"id": "axle_2", "wheels": [{"id": "wheel_2", "y": 0.8, "loaded_radius": 0.3}]},
+            {"id": "axle_3", "wheels": [{"id": "wheel_3", "y": 0.8, "loaded_radius": 0.3}]}
         ],
         "load_configurations": {"reference": {"mass": 1000, "inertia": {}}}
     }''')
@@ -49,8 +49,8 @@ def test_axle_order_mismatch(tmp_path):
         "schema_version": "0.1",
         "geometry": {"method": "direct", "cg_height": 0.5},
         "axles": [
-            {"id": "axle_1", "x": -1.0, "wheels": [{"id": "wheel_1", "y": 0.8}]},
-            {"id": "axle_2", "x": 1.0, "wheels": [{"id": "wheel_2", "y": 0.8}]}
+            {"id": "axle_1", "x": -1.0, "wheels": [{"id": "wheel_1", "y": 0.8, "loaded_radius": 0.3}]},
+            {"id": "axle_2", "x": 1.0, "wheels": [{"id": "wheel_2", "y": 0.8, "loaded_radius": 0.3}]}
         ],
         "load_configurations": {"reference": {"mass": 1000, "inertia": {}}}
     }''')
@@ -66,8 +66,8 @@ def test_wheel_order_mismatch(tmp_path):
         "geometry": {"method": "direct", "cg_height": 0.5},
         "axles": [
             {"id": "axle_1", "x": 1.0, "wheels": [
-                {"id": "wheel_1", "y": -0.8},
-                {"id": "wheel_2", "y": 0.8}
+                {"id": "wheel_1", "y": -0.8, "loaded_radius": 0.3},
+                {"id": "wheel_2", "y": 0.8, "loaded_radius": 0.3}
             ]}
         ],
         "load_configurations": {"reference": {"mass": 1000, "inertia": {}}}
