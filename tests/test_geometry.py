@@ -31,7 +31,7 @@ def test_track_widths():
 
 def test_wheel_centres_direct():
     """Test 3D wheel centre coordinates."""
-    vehicle = load("FIX/minimal_valid.json")
+    vehicle = load(FIX / "minimal_valid.json")
     centres = geometry.wheel_centres(vehicle)
     # Fixture: x=1.3, y=0.75, loaded_radius=0.3, cg_height=0.35
     # z = 0.3 - 0.35 = -0.05
