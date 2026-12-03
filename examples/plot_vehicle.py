@@ -34,7 +34,8 @@ for col, (name, title) in enumerate(CARS.items()):
     centres = vehkit.geometry.wheel_centres_strict(car)
     xs = vehkit.geometry.cg_to_axles(car)
     h = car.geometry.cg_height
-    radii = [w.loaded_radius for a in car.axles for w in a.wheels]
+    assert h is not None  # guaranteed by wheel_centres_strict
+    radii = [w.loaded_radius for a in car.axles for w in a.wheels if w.loaded_radius is not None]
     width, r_max = TYRE_W[name], max(radii)
 
     for (x, y, z), r in zip(centres, radii):
@@ -55,7 +56,9 @@ for col, (name, title) in enumerate(CARS.items()):
     side.axhline(-h, color="0.4", lw=1)
     dim(side, (0, -h), (0, 0), f"h = {h:.2f} m", offset=(0.3, -0.02))
     for axle, x, f in zip(car.axles, xs, (front, rear)):
-        length = 1.8 * axle.wheels[0].loaded_radius * f / max(front, rear)
+        r = axle.wheels[0].loaded_radius
+        assert r is not None
+        length = 1.8 * r * f / max(front, rear)
         side.annotate("", xy=(x, -h + length), xytext=(x, -h), zorder=4,
                       arrowprops=dict(arrowstyle="-|>", color="tab:red",
                                       lw=2, shrinkA=0, shrinkB=0))
