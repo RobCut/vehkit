@@ -189,3 +189,10 @@ def test_conflicting_fields(tmp_path, name, path):
     with pytest.raises(VehkitError) as err:
         vehkit.load(write(tmp_path, data))
     assert err.value.code == "vehkit:conflictingGeometryDefinition"
+
+
+@pytest.mark.parametrize("saved", sorted((ROOT / "tests/reference/saved").glob("*.json")),
+                         ids=lambda p: p.name)
+def test_matlab_saved_files(saved):
+    folder = ROOT / ("data" if saved.name.endswith("_car.json") else "tests/fixtures")
+    assert vehkit.load(saved) == vehkit.load(folder / saved.name)

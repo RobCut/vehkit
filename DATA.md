@@ -79,3 +79,11 @@ components are not specified. Values are estimated, not measured.
 - FSAE values are plausible choices, not taken from a specific team or publication.
 
 No data from proprietary sources is used.
+
+
+**Note on tests/reference/**: `matlab_reference.json` contains outputs of
+the legacy MATLAB version of vehkit (R2026b), produced by the export
+script in commit `ea38a7e` of the `matlab-legacy` branch. The inputs are
+the reference vehicles and the test fixtures. The files under `saved/`
+are the same vehicles as written by the MATLAB saver. Both are used to
+check the Python port.

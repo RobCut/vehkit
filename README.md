@@ -7,7 +7,7 @@ A Python toolbox for vehicle data management: a JSON schema for vehicle
 definitions, a strict validator with identifiable error identifiers, and
 derived geometric properties.
 
-![Wheel centre positions for a generic segment C road car](results/vehicle_layout.png)
+![Top and side views of the two reference vehicles with static axle loads](results/vehicle_layout.png)
 
 ## Problem
 
