@@ -1,1 +1,8 @@
-﻿*.slx binary
+﻿*.FCStd binary
+*.fods text eol=lf
+*.step text eol=lf
+*.stp text eol=lf
+*.json text eol=lf
+*.mo text eol=lf
+*.jl text eol=lf
+*.py text eol=lf

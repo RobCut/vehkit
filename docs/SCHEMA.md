@@ -17,7 +17,7 @@ It specifies:
 - loading and serialization rules;
 - error classification.
 
-The JSON schema defines the external data contract. It is independent of the internal MATLAB representation.
+The JSON schema defines the external data contract. It is independent of the internal Python representation.
 
 Schema version `0.1` is considered complete only when the following vehicle data blocks are defined:
 - mass and inertia;
@@ -39,7 +39,7 @@ Coordinate conventions and reference systems are defined in `CONVENTIONS.md`.
 
 ### 1.3. Unknown Values
 
-Unknown numerical values are represented by JSON `null` and internally by MATLAB `NaN`.
+Unknown numerical values are represented by JSON `null` and internally by Python `None`.
 
 A numerical field must explicitly specify whether unknown values are permitted.
 
@@ -102,173 +102,45 @@ The schema version is checked before complete field validation.
 
 ## 3. Loading and Validation Order
 
-### 3.1. JSON Scanner
+### 3.1. JSON Validation and Loading
 
-Before calling `jsondecode`, the input text must be processed by an internal scanner.
+The JSON text is processed using Python's built-in `json` module, configured with strict validation rules.
 
-The scanner performs a single pass over the original JSON text.
+The loader must enforce the following constraints before and during parsing:
+- checking the first significant character is `{`;
+- validating that the root is a JSON object;
+- rejecting duplicate keys;
+- rejecting non-finite numerical tokens (`NaN`, `Infinity`, `-Infinity`);
+- validating key names according to the schema rules.
 
-It is responsible for:
-- checking the first significant character;
-- checking JSON string termination and escape sequences;
-- checking bare literals;
-- rejecting forbidden numerical tokens;
-- identifying object keys;
-- validating key names;
-- detecting duplicate keys recursively;
-- tracking the complete JSON property path;
-- applying the specific key and value restrictions of the reserved tyre parameter block.
+#### Implementation Rules
 
-The first significant character, ignoring JSON whitespace and a UTF-8 BOM if present, must be `{`.
+1. **Root Check**: The first significant character, ignoring whitespace, must be `{`.
+2. **Duplicate Keys**: Use `object_pairs_hook` to intercept key-value pairs during parsing. A custom function will raise `vehkit:invalidJSONStructure` if a duplicate key is found.
+3. **Non-finite Numbers**: Use `parse_constant` to intercept `NaN`, `Infinity`, and `-Infinity` and raise `vehkit:invalidJSONStructure`.
+4. **Key Validation**: After parsing, traverse the resulting dictionary. Every key outside the `tyre.parameters` block must satisfy `^[a-z][a-z0-9_]*$`.
+5. **Escaped Keys**: Python's `json` module automatically decodes escape sequences (e.g., `\u0061` becomes `a`). Therefore, the key validation rules are applied to the decoded strings, and no special rules for escaped characters are needed.
+6. **Tyre Parameters**: The `tyre.parameters` block must be identified by its exact path (`tyre.parameters`). Its keys must satisfy `^[A-Za-z][A-Za-z0-9_]*$`. Duplicate keys and `null` values anywhere inside this block must be rejected.
 
-If this condition is not met, loading stops immediately with `vehkit:invalidJSONStructure`.
+All violations produce `vehkit:invalidJSONStructure`.
 
-> Status: the scanner is planned for v0.1.0 and not yet implemented.
-
-#### String handling
-
-The scanner distinguishes strings from the structural JSON syntax.
-
-A quotation mark opens or closes a string. A backslash activates an escape flag, causing the next character to be skipped for structural interpretation.
-
-An unterminated string produces `vehkit:invalidJSONStructure`.
-
-A string followed, after optional whitespace, by `:` is identified as an object key.
-
-Strings used as values are not subject to key-name validation.
-
-#### Bare literals
-
-Outside strings, the only permitted bare literals are:
-- `true`;
-- `false`;
-- `null`.
-
-Other bare words and non-standard numerical tokens are rejected.
-
-Examples of forbidden tokens include:
-- `NaN`;
-- `nan`;
-- `Infinity`;
-- `-Infinity`;
-- `inf`;
-- `+Infinity`.
-
-Numerical syntax is validated by `jsondecode`.
-
-The scanner must recognize exponent notation: an `e` or `E` immediately following a digit or decimal point belongs to the numerical token.
-
-#### Object keys and duplicate detection
-
-The scanner maintains:
-- a stack of open containers;
-- a separate set of previously encountered keys for each object;
-- the complete property path associated with each open container.
-
-This allows duplicate keys to be detected independently within each object, including nested objects.
-
-The same key may occur in different objects.
-
-Outside the reserved tyre parameter block, every original key must satisfy:
-
-`^[a-z][a-z0-9_]*$`
-
-Validation is performed on the raw JSON key, before any transformation by MATLAB.
-
-Consequently:
-- empty keys are rejected;
-- uppercase characters are rejected;
-- spaces and hyphens are rejected;
-- escape sequences are not permitted in keys;
-- keys that MATLAB could transform through `makeValidName` are rejected;
-- duplicate keys are rejected.
-
-The scanner must detect duplicate keys using their original textual representation. Since escape sequences are forbidden in keys outside the reserved tyre parameter block, escaped and unescaped representations cannot be used to disguise duplicate names.
-
-#### Reserved tyre parameter block
-
-The reserved tyre parameter block is located exclusively at the following root-level JSON path:
-
-`tyre.parameters`
-
-The scanner must track the complete JSON property path to identify this object.
-
-The special tyre parameter rules apply only when:
-- `tyre` is a direct property of the root object;
-- `parameters` is a direct property of that `tyre` object.
-
-The same property name at another path must not activate the tyre-specific rules.
-
-For example, the following object is not a tyre parameter block:
-
-`{"geometry":{"parameters":{"Cd":1}}}`
-
-The `tyre.parameters` block is a vehicle-level block and is defined in Section 8.5.
-
-Its keys follow different rules because tyre model parameter names may contain uppercase characters.
-
-Every key inside `tyre.parameters`, including keys in nested objects, must:
-- match `^[A-Za-z][A-Za-z0-9_]*$`;
-- not exceed MATLAB's `namelengthmax`;
-- not be a MATLAB keyword, as determined by `iskeyword`.
-
-The scanner must reject duplicate keys recursively within this block.
-
-JSON `null` values are not permitted anywhere inside `tyre.parameters`, including nested objects and arrays.
-
-The scanner does not apply the general lowercase key pattern to this block.
-
-The tyre parameter block is preserved as the value decoded by MATLAB `jsondecode`, subject to these restrictions. It is not preserved as identical source text.
-
-Arrays containing a single element are permitted. If MATLAB `jsondecode` converts a single-element array into a scalar, the decoded scalar is the value preserved by vehkit.
-
-All numerical values inside `tyre.parameters`, including values nested within objects or arrays, must be finite.
-
-`NaN`, `Inf`, and `-Inf` are invalid and produce `vehkit:invalidParameter`.
-
-This numerical validation is performed after JSON decoding.
-
-The same restriction is checked before serialization.
-
-The scanner must not apply the tyre-specific key rules to other parts of the JSON document.
-
-All scanner violations produce `vehkit:invalidJSONStructure`.
-
-#### Scanner test cases
-
-The following cases must be covered by scanner and loading tests:
-
-| Input | Expected result |
-|---|---|
-| `{"a":1,"a":2}` | Rejected: duplicate key |
-| `{"a":{"b":1,"b":2}}` | Rejected: nested duplicate key |
-| `{"a":{"b":1},"c":{"b":2}}` | Accepted: same key in different objects |
-| `{"x ":5}` | Rejected: invalid key name |
-| `{"loaded-radius":1}` | Rejected: invalid key name |
-| `{"":1}` | Rejected: empty key |
-| `{"\u0061":1,"a":2}` | Rejected: escaped key |
-| `{"Cd":1}` | Rejected: invalid key name |
-| `{"note":"loaded-radius"}` | Accepted: string value |
-| `{"a":"x:"}` | Accepted: colon inside string value |
-| `{"tyre":{"parameters":{"PCX1":1.5}}}` | Accepted: tyre parameter key |
-| `{"geometry":{"parameters":{"Cd":1}}}` | Rejected: invalid key name |
-| `{"tyre":{"parameters":{"A":{"A":1,"A":2}}}}` | Rejected: nested duplicate key |
-| `{"tyre":{"parameters":{"end":1}}}` | Rejected: MATLAB keyword |
-| `{"tyre":{"parameters":{"x":1e999}}}` | Rejected: non-finite numerical value |
+A file that is not valid UTF-8, or that starts with a byte order mark,
+also produces `vehkit:invalidJSONStructure`. A file that does not exist
+is not a data error: Python's `FileNotFoundError` is propagated.
 
 ### 3.2. JSON Decoding
 
-After successful scanning, the JSON text is passed to MATLAB `jsondecode`.
+The JSON text is passed to Python's `json.loads`.
 
 Any decoding exception is rethrown as:
 
 `vehkit:invalidJSONStructure`
 
-The original MATLAB exception must be preserved as the cause of the public exception.
+The original Python exception must be preserved as the cause of the public exception.
 
 ### 3.3. Root Validation
 
-After decoding, the root must be a scalar MATLAB struct.
+After decoding, the root must be a dictionary.
 
 The root must contain `schema_version`.
 
@@ -286,25 +158,19 @@ A syntactically valid but unsupported version produces:
 
 After schema version validation, loading proceeds in the following order:
 
-1. Recursively normalize the shape of all defined collections.
-2. Validate field presence, JSON-derived MATLAB types, and dimensions. An empty numerical scalar (`[]`) must be accepted at this stage as a possible representation of JSON `null`.
-3. Convert empty numerical scalar values (`[]`) to `NaN`.
-4. Validate nullability for all numerical scalar fields.
-5. Validate numerical constraints, including finiteness of known values.
-6. Complete semantic and cross-field validation in the following order:
-   - validate mandatory and mutually exclusive fields;
-   - validate conditional field requirements;
-   - validate the number of axles;
-   - validate axle and wheel ordering;
-   - complete the remaining semantic checks.
+1. Wrap a single axle or wheel object into a list.
+2. Check the data contract block by block: field presence, unrecognized
+   fields, types, nullability, numerical constraints, identifiers and
+   method-exclusive fields.
+3. Build the internal dataclasses.
+4. Validate the number of axles, then axle and wheel ordering, then the
+   physical validity of the inertia tensors.
 
-The detailed rules for numerical normalization are defined in Section 4.1.
+`save` and `validate` apply steps 2 and 4 to the in-memory vehicle.
 
-Collection normalization is defined in Section 4.3.
-
-The order of these operations is significant.
-
-In particular, for `static_load_based` geometry, field presence and method conflicts are checked before axle count. Axle count is checked before axle ordering.
+The order of these operations is significant. In particular, for
+`static_load_based` geometry, method conflicts are reported before an
+unsupported axle count, and the axle count is checked before ordering.
 
 ---
 
@@ -316,19 +182,16 @@ Numerical fields are represented using JSON numbers.
 
 Unknown numerical scalar values are represented using JSON `null`.
 
-MATLAB `jsondecode` converts JSON `null` into an empty numerical array (`[]`).
-
-For every numerical scalar field, an empty value is converted to `NaN`, regardless of the field's nullability.
-
-This conversion takes place before nullability validation.
+Python's `json.loads` converts JSON `null` into `None`.
 
 Consequently:
-- `null` in a nullable numerical scalar field becomes `NaN` and is accepted;
-- `null` in a non-nullable numerical scalar field becomes `NaN` and produces `vehkit:invalidParameter`;
+- `null` in a nullable numerical scalar field becomes `None` and is accepted;
+- `null` in a non-nullable numerical scalar field becomes `None` and produces `vehkit:invalidParameter`;
+- an empty list `[]` in a numerical scalar field has an incompatible type and produces `vehkit:invalidJSONStructure`;
 - an explicit zero remains zero;
 - an absent field remains absent.
 
-For numerical vectors, JSON `null` elements are decoded as `NaN` by MATLAB.
+For numerical vectors, JSON `null` elements are decoded as `None` by Python.
 
 The nullability of a vector is defined per component. Each component must comply with the nullability rule specified for that field.
 
@@ -336,7 +199,7 @@ All known numerical values in defined fields must be finite.
 
 `Inf` and `-Inf` are invalid, including values resulting from numerical overflow during JSON decoding.
 
-`NaN` is accepted only where unknown values are explicitly permitted.
+`None` is accepted only where unknown values are explicitly permitted.
 
 The additional finiteness restrictions for `tyre.parameters` are defined in Section 3.1.
 
@@ -352,7 +215,7 @@ An empty string is accepted only when explicitly permitted by the field definiti
 
 Otherwise, it produces `vehkit:invalidParameter`.
 
-A JSON `null` supplied for a string field is decoded by MATLAB as an empty numerical array. Since this is incompatible with the declared string type, it produces `vehkit:invalidJSONStructure`.
+A JSON `null` supplied for a string field is decoded by Python as `None`. Since this is incompatible with the declared string type, it produces `vehkit:invalidJSONStructure`.
 
 ### 4.3. Arrays and Collections
 
@@ -362,20 +225,19 @@ Empty arrays are not permitted for vectors or collections.
 
 A single object representing an axle or wheel is accepted as a collection containing one element.
 
-The following MATLAB representations are accepted as collection inputs:
-- cell arrays;
-- N-by-1 struct arrays;
-- scalar structs.
+The following Python representations are accepted as collection inputs:
+- lists;
+- dictionaries (for single-element objects).
 
-Collections are normalized recursively into N-by-1 cell arrays containing scalar structs.
+Collections are normalized recursively into lists containing dictionaries or dataclasses.
 
-An element that is not a scalar struct produces `vehkit:invalidJSONStructure`.
+An element that is not a dictionary produces `vehkit:invalidJSONStructure`.
 
 The order of collection elements is significant.
 
 ### 4.4. Vector Dimensions
 
-Vectors with three components must be represented internally as 3-by-1 column vectors.
+Vectors with three components must be represented internally as tuples or lists of 3 elements.
 
 A vector with an incorrect number of components produces `vehkit:invalidJSONStructure`.
 
@@ -594,12 +456,13 @@ The presence of a forbidden field produces `vehkit:conflictingGeometryDefinition
 
 Geometry validation follows this precedence:
 
-1. Validate the presence of mandatory and conditional fields and check method-exclusive fields.
-2. Validate the number of axles required by the selected method.
-3. Validate axle ordering.
-4. Complete the remaining geometry value and consistency checks.
+1. Field presence, method-exclusive fields and value constraints.
+2. The number of axles required by the selected method.
+3. Axle ordering.
 
-This precedence ensures that a vehicle using `static_load_based` geometry with three axles and an `axles[].x` field is rejected first for the conflicting geometry definition.
+This precedence ensures that a vehicle using `static_load_based` geometry
+with three axles and an `axles[].x` field is rejected first for the
+conflicting geometry definition.
 
 The missing-field, nullability, axle-count, and ordering errors are classified in Section 7.
 
@@ -631,15 +494,13 @@ Model-specific interpretation and validation are deferred to the tyre-model proj
 
 The `tyre.parameters` object may contain unrecognized fields.
 
-Its keys must comply with the MATLAB identifier restrictions defined in Section 3.1.
+Its keys must comply with the Python identifier restrictions defined in Section 3.1.
 
 Duplicate keys and `null` values are prohibited.
 
 All numerical values inside `tyre.parameters` must be finite. Non-finite values produce `vehkit:invalidParameter`.
 
-The parameter block is preserved as decoded by `jsondecode`. It is not guaranteed to retain the original JSON textual representation.
-
-In particular, a single-element JSON array may be decoded as a scalar and subsequently serialized as a scalar.
+The parameter block is preserved as decoded by `json.loads`. It is not guaranteed to retain the original JSON textual representation.
 
 No unit conversion or model-specific numerical interpretation is performed by vehkit v0.1.
 
@@ -857,7 +718,7 @@ The tolerances `tol_triangle` and `tol_PSD` are defined in `DESIGN.md`, Section 
 #### 8.7.3. Serialization
 
 - Known components are serialized as JSON numbers.
-- Unknown components (`NaN` in MATLAB) are serialized as JSON `null`.
+- Unknown components (`None` in Python) are serialized as JSON `null`.
 - Absent components remain absent in the serialized JSON document and are not converted to `null`.
 - The distinction between absent and explicitly unknown components is preserved through a full round-trip.
 
@@ -874,7 +735,7 @@ The `aerodynamics` object is optional and represents constant-coefficient aerody
 | `aerodynamics.cl` | scalar numeric | No | Yes | — | Finite if known |
 | `aerodynamics.reference_area` | scalar numeric | No | Yes | m² | Positive if known |
 
-> Status: the block is accepted but not yet validated (planned for v0.1.0).
+> Status: field names and block structure are checked; values are not yet validated (planned for v0.1.0).
 
 #### 8.8.1. Interpretation of the Fields
 
@@ -910,7 +771,7 @@ Missing data for one calculation does not prevent a different calculation that h
 #### 8.8.4. Serialization
 
 - Known fields are serialized as JSON numbers.
-- Unknown fields (`NaN` in MATLAB) are serialized as JSON `null`.
+- Unknown fields (`None` in Python) are serialized as JSON `null`.
 - Absent fields remain absent in the serialized JSON document and are not converted to `null`.
 - The distinction between absent and explicitly unknown fields is preserved through a full round-trip.
 
@@ -922,7 +783,7 @@ These rules follow from Sections 9.2 and 9.3.
 
 ### 9.1. Validation Before Serialization
 
-The internal vehicle data must be validated before calling `jsonencode`.
+The internal vehicle data must be validated before calling `json.dumps`.
 
 Serialization must not be used as a substitute for validation.
 
@@ -930,13 +791,16 @@ All fields must comply with their declared types, dimensions, nullability, and c
 
 ### 9.2. Unknown Numerical Values
 
-`NaN` is permitted only in numerical fields declared nullable.
+`None` is permitted only in numerical fields declared nullable.
 
-During JSON serialization, `NaN` is encoded as JSON `null`.
+During JSON serialization, `None` is encoded as JSON `null`.
 
-A `NaN` value in a non-nullable field must be rejected before calling `jsonencode` and produces `vehkit:invalidParameter`.
+A `None` value in a non-nullable field must be rejected before calling `json.dumps` and produces `vehkit:invalidParameter`.
 
-`Inf` and `-Inf` are always rejected before serialization because MATLAB `jsonencode` encodes non-finite values as `null`.
+`NaN`, `Inf` and `-Inf` are always rejected before serialization and
+produce `vehkit:invalidParameter`. As a second safeguard, the saver calls
+`json.dumps` with `allow_nan=False`, because the default would write
+`NaN` and `Infinity`.
 
 Non-finite numerical values inside `tyre.parameters` are also rejected before serialization and produce `vehkit:invalidParameter`.
 
@@ -968,8 +832,6 @@ The tyre parameter block is serialized from the value decoded and preserved inte
 
 Its serialization is not guaranteed to reproduce the original JSON text identically.
 
-In particular, MATLAB may serialize a value decoded from a single-element array as a scalar.
-
 The restrictions defined in Section 3.1, including the prohibition of null and non-finite numerical values, apply before serialization.
 
 ### 9.7. JSON File Encoding and Formatting
@@ -977,8 +839,11 @@ The restrictions defined in Section 3.1, including the prohibition of null and n
 JSON files must be written using:
 - UTF-8 encoding;
 - no UTF-8 BOM;
-- `PrettyPrint` enabled;
+- `indent=2` enabled;
 - a final newline character.
+
+The text is encoded completely before the file is opened, so a failed
+save does not leave a truncated file.
 
 Pretty printing is required to keep version-controlled JSON files readable and suitable for reviewing changes.
 
@@ -987,5 +852,3 @@ Numerical round-trip comparisons use the following tolerances:
 `rtol = 1e-8`
 
 The absolute tolerance is defined in `DESIGN.md`.
-
----

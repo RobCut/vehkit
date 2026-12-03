@@ -1,8 +1,62 @@
-﻿slprj/
-*.asv
-*.autosave
-*.slxc
-*.mexw64
+﻿# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+*.ipynb_checkpoints/
+
+# Julia
+Manifest.toml
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+
+# OpenModelica
+*.exe
+*.lib
+*.dll
+*.o
+*.a
+*.bak
+*.log
+
+# CalculiX / PrePoMax
+*.frd
+*.dat
+*.cvg
+*.sta
+*.12d
+*.eig
+*.out
+
+# code_aster
+fort.*
+*.mess
+*.resu
+*.rmed
+
+# OpenFOAM (time directories and processors)
+processor*/
+postProcessing/
+0.*/
+
+# Exudyn / PyChrono / FEMM / Elmer
+*.ans
+*.ep
+*.vtu
+*.pvtu
+
+# LibreOffice
+.~lock.*
+*.tmp
+
+# System
 .DS_Store
-# MATLAB buildtool cache
-.buildtool/
+Thumbs.db
+*.swp
+.vscode/
